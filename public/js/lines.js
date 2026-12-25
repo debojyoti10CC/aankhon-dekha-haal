@@ -1,7 +1,7 @@
 /** Two commentators per language. A leads and shouts; B is the dry one beside them. */
 export const VOICES = {
-  hi: { name: 'हिन्दी', english: 'Hindi', A: { code: 'hi-IN', speaker: 'ratan_hi_sports', pace: 1.12 }, B: { code: 'hi-IN', speaker: 'simran_hi_social_excited', pace: 1.08 } },
   en: { name: 'English', english: 'English', A: { code: 'en-IN', speaker: 'ashwin_en_sports_energetic', pace: 1.1 }, B: { code: 'en-IN', speaker: 'shubh_en_sports', pace: 1.08 } },
+  hi: { name: 'हिन्दी', english: 'Hindi', A: { code: 'hi-IN', speaker: 'ratan_hi_sports', pace: 1.12 }, B: { code: 'hi-IN', speaker: 'simran_hi_social_excited', pace: 1.08 } },
   ta: { name: 'தமிழ்', english: 'Tamil', A: { code: 'ta-IN', speaker: 'aravind_ta_ads', pace: 1.15 }, B: { code: 'ta-IN', speaker: 'vijay_ta_narration', pace: 1.1 } },
   te: { name: 'తెలుగు', english: 'Telugu', A: { code: 'te-IN', speaker: 'harika_te_stories_dramatic', pace: 1.15 }, B: { code: 'te-IN', speaker: 'kavitha_te_conversation', pace: 1.1 } },
   bn: { name: 'বাংলা', english: 'Bengali', A: { code: 'bn-IN', speaker: 'arnab_bn_conversation', pace: 1.15 }, B: { code: 'bn-IN', speaker: 'roopa_bn_conversational', pace: 1.1 } },

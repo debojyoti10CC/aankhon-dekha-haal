@@ -25,11 +25,11 @@ let friend = fromLink(location.hash), live = false, poseReady = null, game = nul
 /* ---------- the athlete on the home page ---------- */
 function hero() {
   const c = $('hero'), x = c.getContext('2d'); let last = 0;
-  const fit = () => { if (!c.clientWidth) return; const s = innerWidth < 860 ? 5 : Math.max(4, Math.floor(c.clientWidth / 230)); c.width = Math.ceil(c.clientWidth / s); c.height = Math.ceil(c.clientHeight / s); last = 0; };
+  const fit = () => { if (!c.clientWidth) return; const s = innerWidth < 860 ? 2 : Math.max(2, Math.round(c.clientWidth / 480)); c.width = Math.ceil(c.clientWidth / s); c.height = Math.ceil(c.clientHeight / s); last = 0; };
   const paint = (t) => {
     requestAnimationFrame(paint); if ($('home').hidden || (last && (still || t - last < 66))) return; last = t; // about 15 steps a second, like an old game
     const p = t % 2600, floor = Math.round(innerWidth < 860 ? c.height * 0.76 : c.height * Math.min(0.84, innerHeight * 0.86 / c.clientHeight)); scene(x, c.width, c.height, floor, still ? 1 : t, still ? 0 : Math.max(0, 1 - Math.abs(p - 1750) / 500) * 0.55); // the crowd jumps as the arms lock out
-    athlete(x, Math.round(c.width * (innerWidth < 860 ? 0.5 : 0.55) - 29), floor, still ? 120 : idleBend(t));
+    athlete(x, Math.round(c.width * (innerWidth < 860 ? 0.5 : 0.54) - 70), floor, still ? 120 : idleBend(t));
   };
   new ResizeObserver(fit).observe(c); fit(); requestAnimationFrame(paint);
 }
@@ -98,7 +98,7 @@ async function start(demo) {
   answer?.stop(); const lang = document.querySelector('[name=lang]:checked').value, name = $('name').value.trim(), history = store.get('history', []);
   const target = demo ? DEMO.target : Math.min(200, Math.max(1, Math.round(+$('target').value) || 10));
   const prev = lastInnings(history, new Date()), mine = prev?.times && { name: 'last time', runs: prev.runs, times: prev.times };
-  store.set('lang', lang); if (!demo) store.set('name', name);
+  store.set('language', lang); if (!demo) store.set('name', name);
   note(''); game?.stop(); show('stage'); $('help').hidden = false; $('status').textContent = 'Getting the camera ready';
   sound?.ctx.close(); sound = new Sound((line) => { if (game) game.tv.caption = { ...line, t: performance.now() }; $('spoken').textContent = line.text; });
   sound.resume();
@@ -144,7 +144,7 @@ function record(g) {
   const type = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)); if (!type) return;
   const s = new MediaStream([...g.tv.c.captureStream(30).getVideoTracks(), ...sound.tape.stream.getAudioTracks()]);
   const chunks = g.chunks = []; // each recorder keeps its own pieces
-  g.type = type.split(';')[0]; g.rec = new MediaRecorder(s, { mimeType: type, videoBitsPerSecond: 2.5e6 }); g.rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  g.type = type.split(';')[0]; g.rec = new MediaRecorder(s, { mimeType: type, videoBitsPerSecond: 5e6 }); g.rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
 }
 /** In a long set, start the clip again near the finish: small enough to send, and it is the part worth watching. */
 function keepTheFinish(g, t) {
@@ -274,8 +274,8 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('stage').hidde
 
 /** Offer only languages whose voices are really recorded. */
 async function languages() {
-  const pack = await fetch('audio/pack.json').then((r) => r.json()).catch(() => ({})), ok = Object.keys(VOICES).filter((l) => LINES[l] || pack[`${l}-start-0`]), pick = ok.includes(store.get('lang', 'hi')) ? store.get('lang', 'hi') : 'hi';
-  $('langs').innerHTML = ok.map((l) => `<label><input type="radio" name="lang" value="${l}"${l === pick ? ' checked' : ''}><span lang="${l}">${VOICES[l].name}</span></label>`).join('');
+  const pack = await fetch('audio/pack.json').then((r) => r.json()).catch(() => ({})), ok = Object.keys(VOICES).filter((l) => LINES[l] || pack[`${l}-start-0`]), pick = ok.includes(store.get('language', 'en')) ? store.get('language', 'en') : 'en';
+  $('langs').innerHTML = ok.map((l) => `<label><input type="radio" name="lang" value="${l}"${l === pick ? ' checked' : ''}><span>${VOICES[l].english}</span></label>`).join('');
 }
 $('meter').innerHTML = '<i></i>'.repeat(24);
 $('play').disabled = $('demo').disabled = true; languages().then(() => { $('play').disabled = $('demo').disabled = false; });

@@ -1,8 +1,8 @@
-# आँखों देखा हाल · Aankhon Dekha Haal
+# Aankhon Dekha Haal
 
 **Do push-ups. Two live commentators lose their minds over every single one.**
 
-**[aankhon.djyo.tech](https://aankhon.djyo.tech)** shows it off, and you can [play right away](https://aankhon.djyo.tech/play/). Press *Watch a demo set* if you have no room to exercise.
+**[aankhon.djyo.tech](https://aankhon.djyo.tech)** shows it off, and you can [play right away](https://aankhon.djyo.tech/play/). Press *Watch a demo* if you have no room to exercise.
 
 Built for the Sarvam AI Year-End Hackathon, "Hit the Gym" track.
 
@@ -68,7 +68,7 @@ It has been checked on one real video of six push-ups, where it counts six, and 
 
 ## Privacy
 
-Camera frames are processed on your device and are never uploaded. The clip shows you in blocks about 5 pixels wide, so your face is hard to make out. Your interview answer, and what the referee hears if you turn it on, go to Sarvam to be turned into text. Your name, scores and answer are sent to Sarvam to write your lines. This app stores none of it on a server.
+Camera frames are processed on your device and are never uploaded. The clip shows you as the camera saw you, and it stays on your device until you share it. Your interview answer, and what the referee hears if you turn it on, go to Sarvam to be turned into text. Your name, scores and answer are sent to Sarvam to write your lines. This app stores none of it on a server.
 
 ## Code map
 
