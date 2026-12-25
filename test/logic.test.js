@@ -114,3 +114,28 @@ test('a whole match over HTTP with a stand-in for Sarvam: script, voices, hearin
     assert.ok(budget.spent > 0 && budget.spent < 0.5, String(budget.spent));
   } finally { app.close(); }
 });
+
+test('two programs sharing one ledger cannot forget each other\'s spending', () => {
+  const f = ledger(), a = new Budget(f, 1), b = new Budget(f, 1);
+  a.reserve('x', 0.6); assert.throws(() => b.reserve('x', 0.6), OverBudget); b.reserve('x', 0.3); assert.throws(() => a.reserve('x', 0.2), OverBudget);
+});
+test('a resting player sees a countdown before being all out', () => {
+  const m = new Match(9); m.ready(0); assert.equal(m.countdown(30000), null); m.rep(1000);
+  assert.equal(m.countdown(5000), null); assert.equal(m.countdown(1000 + ALL_OUT_MS - 4500), 5); assert.equal(m.countdown(1000 + ALL_OUT_MS - 200), 1);
+});
+
+import { fromLink, runsAt, toLink } from '../public/js/rival.js';
+test('a challenge link carries the whole innings and survives rubbish', () => {
+  const times = [1.2, 2.9, 5, 60.4], link = toLink('https://x.test/play/', { name: 'आशा <b>', runs: 4, times });
+  assert.deepEqual(fromLink(new URL(link).hash), { name: 'आशा b', runs: 4, times, friend: true }); assert.equal(new URL(link).search, '');
+  for (const h of ['', '#', '#chase=0', '#chase=9999', '#chase=x', '#chase=1.5']) assert.equal(fromLink(h), null, h);
+  assert.deepEqual(fromLink('#chase=3&pace=zz').times, []); assert.equal(fromLink('#chase=3').name, 'A friend');
+  assert.equal(runsAt({ times }, 0), 0); assert.equal(runsAt({ times }, 5), 3);
+});
+test('the race is called when it turns, and never after the target is reached', () => {
+  const m = new Match(6, { name: 'x', runs: 5, times: [4, 5, 6, 7, 8] }); m.ready(0);
+  assert.equal(m.lead(4500), -1); assert.deepEqual(m.tick(5100), ['behind']); assert.deepEqual(m.tick(6500), []);
+  let t = 8000; const ev = []; for (let i = 0; i < 7; i++) ev.push(...m.rep(t += 1500)); assert.ok(!ev.includes('ahead')); assert.ok(ev.includes('win'));
+  const n = new Match(20, { name: 'x', runs: 19, times: Array.from({ length: 19 }, (_, i) => 10 + i * 5) }); n.ready(0); n.rep(1000); assert.deepEqual(n.rep(2000), ['ahead', 'rep']); assert.deepEqual(n.times, [1, 2]);
+  assert.equal(new Match(5).lead(100), null);
+});

@@ -1,7 +1,7 @@
 import { LINES, stockId } from './lines.js';
 
 /** Bigger moments may cut into smaller ones, never the other way round. */
-const RANK = { care: 9, win: 8, lose: 7, wrap: 7, notout: 6, need1: 5, need3: 5, halfway: 4, fifty: 4, start: 4, slow: 3, story: 3, half: 2, extra: 1, rep: 1 };
+const RANK = { care: 9, win: 8, lose: 7, wrap: 7, notout: 6, need1: 5, need3: 5, halfway: 4, fifty: 4, start: 4, slow: 3, ahead: 3, behind: 3, story: 3, half: 2, extra: 1, rep: 1, seeNobody: 1, seeFar: 1, seeSide: 1, seeArms: 1 };
 
 export class Sound {
   constructor(onLine) {
@@ -11,6 +11,7 @@ export class Sound {
     this.crowd = this.ctx.createGain(); this.crowd.gain.value = 0; this.crowd.connect(this.out);
     this.stock = new Map(); this.live = new Map(); this.recent = []; this.last = {}; this.now = null; this.next = null;
     this.#crowdBed();
+    if ('speechSynthesis' in window) speechSynthesis.getVoices(); // browsers load the list on first ask
   }
   resume() { return this.ctx.resume(); }
 
@@ -41,6 +42,12 @@ export class Sound {
   hush() { const n = this.now; this.now = null; if (n) { clearTimeout(n.timer); try { n.src?.stop(); } catch { /* ended */ } if (n.spoken) speechSynthesis.cancel(); } }
   stopAll() { this.next = null; this.hush(); this.crowd.gain.cancelScheduledValues(this.ctx.currentTime); this.crowd.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4); }
 
+  /** A browser voice that really speaks this language. Without one, captions alone beat garbled speech. */
+  #standIn() {
+    if (!('speechSynthesis' in window)) return null;
+    const fits = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(this.lang));
+    return fits.find((v) => /[-_]IN$/i.test(v.lang)) || fits[0] || null;
+  }
   #pick(event) {
     const live = this.live.get(event);
     if (live) { this.live.delete(event); return live; }
@@ -59,9 +66,9 @@ export class Sound {
     };
     if (line.buffer) {
       me.src = this.ctx.createBufferSource(); me.src.buffer = line.buffer; me.src.connect(this.voice); me.src.onended = done; me.src.start();
-    } else if ('speechSynthesis' in window) { // stand-in until the real voices are recorded
-      const u = new SpeechSynthesisUtterance(line.text), code = this.lang === 'hi' ? 'hi-IN' : 'en-IN';
-      u.lang = code; u.rate = 1.15; const v = speechSynthesis.getVoices().find((x) => x.lang === code); if (v) u.voice = v;
+    } else if (this.#standIn()) { // until the real voices are recorded
+      const u = new SpeechSynthesisUtterance(line.text), v = this.#standIn();
+      u.voice = v; u.lang = v.lang; u.rate = 1.15;
       me.spoken = true; u.onend = u.onerror = done; speechSynthesis.speak(u); me.timer = setTimeout(done, 900 + line.text.length * 85);
     } else me.timer = setTimeout(done, 700 + line.text.length * 60);
   }

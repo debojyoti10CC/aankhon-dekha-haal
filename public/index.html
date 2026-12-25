@@ -20,6 +20,7 @@
     </div>
     <form onsubmit="return false">
       <p id="note" role="alert" hidden></p>
+      <div id="friend" hidden><p id="friendtext"></p><button id="unfriend" type="button">Play my own match instead</button></div>
       <div class="chase"><label for="target">Runs to win</label><input id="target" type="number" min="1" max="200" inputmode="numeric"><p id="why"></p></div>
       <label class="field">Your name <input id="name" maxlength="24" autocomplete="given-name" placeholder="For the commentators"></label>
       <fieldset><legend>Commentary in</legend>
@@ -45,7 +46,7 @@
   <section id="result" hidden>
     <img id="card" alt="">
     <div><h2 id="verdict"></h2><p id="detail"></p><video id="replay" controls playsinline></video>
-      <button id="share" class="go" type="button">Share the clip</button><button id="savecard" class="plain" type="button">Save scorecard</button><button id="again" class="plain" type="button">Back to the wall</button></div>
+      <button id="share" class="go" type="button">Share the clip</button><button id="challenge" class="plain" type="button">Challenge a friend</button><button id="savecard" class="plain" type="button">Save scorecard</button><button id="again" class="plain" type="button">Back to the wall</button></div>
   </section>
 </main>
 <script type="module" src="js/app.js"></script>

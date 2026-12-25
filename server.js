@@ -8,6 +8,7 @@ import { Budget, OverBudget } from './lib/budget.js';
 import { Sarvam } from './lib/sarvam.js';
 import { LIVE_EVENTS, livePrompt } from './lib/script.js';
 import { VOICES } from './public/js/lines.js';
+import { cleanName } from './public/js/rival.js';
 
 const ROOT = fileURLToPath(new URL('./public/', import.meta.url));
 const DATA = fileURLToPath(new URL('./data/', import.meta.url));
@@ -32,10 +33,11 @@ export function createApp({ sarvam, budget, hasKey, cache = join(DATA, 'voice-ca
 
     // Personal lines for this match: written by 105B, voiced by Bulbul, ready before the first rep.
     'POST /api/match': async (req) => {
-      const { lang, name, target, last, streak } = JSON.parse(await body(req, 4000));
+      const { lang, name, target, last, streak, rival } = JSON.parse(await body(req, 4000));
       const l = langOf(lang);
       const facts = {
-        name: String(name || '').replace(/[^\p{L}\p{M} .'-]/gu, '').slice(0, 24).trim() || 'Player',
+        name: cleanName(name) || 'Player',
+        rival: rival ? { name: cleanName(rival.name) || 'A friend', runs: Math.min(200, Math.max(1, rival.runs | 0)) } : null,
         target: Math.min(200, Math.max(1, target | 0)), last: Math.max(0, last | 0), streak: Math.max(0, streak | 0),
       };
       const { system, user, schema } = livePrompt(l, facts);
@@ -84,7 +86,7 @@ export function createApp({ sarvam, budget, hasKey, cache = join(DATA, 'voice-ca
         if (req.method === 'POST') {
           // Only our own page may spend credits, not another site open in the same browser.
           const origin = req.headers.origin;
-          if (!origin || new URL(origin).host !== req.headers.host) return send(403, { error: 'Wrong origin' });
+          if (!URL.canParse(origin) || new URL(origin).host !== req.headers.host) return send(403, { error: 'Wrong origin' });
           if (!hasKey) return send(503, { error: 'No Sarvam key set' });
         }
         return send(200, await route(req, url));
