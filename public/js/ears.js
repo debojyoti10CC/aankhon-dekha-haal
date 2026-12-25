@@ -63,3 +63,19 @@ export class Ears {
     Promise.resolve(this.onClip(toWav(all, this.ctx.sampleRate))).catch(() => {}).finally(() => { this.busy = false; });
   }
 }
+
+/** Record one answer: stops by itself after a pause, at the limit, or when stop() is called. */
+export async function recordAnswer({ limit = 9000, onLevel }) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }), ctx = new AudioContext();
+  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })), parts = [];
+  try { await ctx.audioWorklet.addModule(url); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; } finally { URL.revokeObjectURL(url); }
+  const node = new AudioWorkletNode(ctx, 'tap', { numberOfOutputs: 0 }), src = ctx.createMediaStreamSource(stream); src.connect(node);
+  let finish, spoke = false, quiet = 0, total = 0; const ended = new Promise((r) => { finish = r; });
+  node.port.onmessage = ({ data }) => {
+    const ms = data.length / ctx.sampleRate * 1000, rms = Math.sqrt(data.reduce((s, x) => s + x * x, 0) / data.length); parts.push(data); total += ms; onLevel?.(rms);
+    if (rms > 0.02) { spoke = true; quiet = 0; } else quiet += ms;
+    if (total > limit || (spoke && quiet > 1600 && total > 1500)) finish();
+  };
+  const wav = ended.then(async () => { node.port.onmessage = null; src.disconnect(); stream.getTracks().forEach((t) => t.stop()); const all = new Float32Array(parts.length * 2048); parts.forEach((p, i) => all.set(p, i * 2048)); const out = toWav(all, ctx.sampleRate); await ctx.close(); return out; });
+  return { stop: () => finish(), wav };
+}

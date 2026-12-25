@@ -1,37 +1,34 @@
 # आँखों देखा हाल · Aankhon Dekha Haal
 
-**Do push-ups. Two cricket commentators call every one like the last over of a final.**
+**Do push-ups. Two live commentators lose their minds over every single one.**
 
-**[aankhon.djyo.tech](https://aankhon.djyo.tech)** shows it off, and you can [play right away](https://aankhon.djyo.tech/play/). Press *Watch a demo match* if you have no room to exercise.
+**[aankhon.djyo.tech](https://aankhon.djyo.tech)** shows it off, and you can [play right away](https://aankhon.djyo.tech/play/). Press *Watch a demo set* if you have no room to exercise.
 
 Built for the Sarvam AI Year-End Hackathon, "Hit the Gym" track.
 
-Most fitness apps coach you. This one gives you a match to win. Yesterday's score is today's target, one push-up is one run, and the commentary follows the chase: "Three needed! Three runs from history!" When it ends you get a scorecard and a video clip to send to your friends.
+Most fitness apps coach you. This one gives you an audience. Tell the commentators how you feel in any Indian language, get on the floor, and hear your own excuse come back at you mid push-up. Afterwards they give a spoken verdict, and you get a clip to send to your friends.
 
-## What happens in a match
+## What happens in a set
 
-1. Put your phone or laptop on the floor, side-on, about two metres away.
-2. The camera counts full push-ups. Half ones are refused: "Went halfway and came back! No run there!"
-3. Slow down and the commentators notice. Get close and the crowd gets louder.
-4. Complain out loud and the third umpire rules on your excuse. Say it hurts, and the match stops at once.
-5. Share the clip. Come back tomorrow to beat your own score by one.
+1. **The interview.** "How are you feeling about today?" Answer out loud in any Indian language. If it sounds like you are hurt or ill, the app tells you to rest.
+2. **The set.** The camera counts full push-ups. Half ones are refused: "That was a polite nod, not a push-up!" Slow down and they notice. Get close and the crowd gets louder.
+3. **The referee.** Turn it on and complain as you go. An excuse is overruled, a real request to stop is respected, and pain ends the set at once.
+4. **The verdict.** A closing speech about what you just did, built from what the camera measured.
 
-## Two ways to have an opponent
-
-**Your last innings.** The app remembers when each push-up came, so you race it live. The board says "2 behind last time", the commentators react when the race turns, and the scorecard draws both innings as a worm chart.
-
-**A friend.** *Challenge a friend* makes a link holding your score and your pace. They chase it on their own phone. Everything sits after the `#` in the link, so there is no account and no server storing it. It also means scores are on trust.
+You race yourself (the app remembers when each push-up came) or a friend, through a link that holds your score and pace. Everything in that link sits after the `#`, so no server stores it. It also means scores are on trust.
 
 ## How Sarvam is used
 
 | Product | Job |
 | --- | --- |
-| **Bulbul v4 Flash** | The voices of both commentators, in Hindi and English |
-| **Sarvam 105B** | Writes seven fresh lines for each match using your name, target, last score and streak |
-| **Saaras v4** | Hears what you say between push-ups |
-| **Sarvam Prism** | The third umpire: is this pain, a request to stop, an excuse, or background talk? |
+| **Saaras v4** | Hears the interview and works out the language by itself. Hears what you say between push-ups |
+| **Sarvam Prism** | Before the set: is this person hurt or ill? During it: is that pain, a request to stop, an excuse, or background talk? |
+| **Sarvam 105B** | Writes seven fresh lines for each set from your name, target, history and interview, then the closing verdict. It also wrote the Tamil, Telugu, Bengali and Marathi stock commentary |
+| **Bulbul v4 Flash** | Twelve voices: two commentators in each of six languages |
 
-Speech for every rep must be instant, so the common lines are recorded once and shipped as files. The lines about *you* are written and voiced while you get into position. Words such as "dard" or "pain" are caught by a plain word check first, so stopping never waits for a model to decide.
+A reaction to a push-up must be instant, so the common lines are recorded once and shipped as files. The lines about *you* are written and voiced while you get into position. Two safeguards sit around the models: words such as "dard" or "pain" are caught by a plain word check first, and any line that mixes alphabets is dropped, because it would be mispronounced.
+
+The Hindi and English stock lines are written by hand. The other four languages are machine-written and have not been checked by native speakers. Corrections are welcome.
 
 ## Run it
 
@@ -47,34 +44,38 @@ Paste your Sarvam key into `.env`, then:
 
 ```
 npm run smoke     # one call to each Sarvam product, to check the key
-npm run voices    # records the stock lines, about 7 credits, only needed once
 npm start         # http://localhost:5173
 ```
 
-Without a key or recorded voices the app still works, using your browser's built-in voice. That stand-in voice is not captured in the shared clip; the recorded commentators are.
+The recorded voices are already in the repository. `npm run voices` records any line you change. Without a key the app still works, minus the interview, the referee, the verdict and the personal lines.
 
-The public web page has no key behind it, so personal lines and the third umpire only run when you start the app yourself.
+## Put it online
 
-## Spending limit
+`wrangler.jsonc` and `worker/index.js` run the same pages and the same API on Cloudflare. Change the address in `wrangler.jsonc`, then `npm run deploy` and `npm run site-key`, which copies the key from your `.env` into Cloudflare's secret store.
 
-`CREDIT_CAP` in `.env` (400 by default) is a hard limit. The cost of each call is set aside and saved *before* the call is sent, and any call that would cross the limit is refused. The running total is an estimate from Sarvam's published prices, kept in `data/credits.json`.
+## Spending limits
+
+The cost of each call is set aside *before* the call is sent, and a call that would cross the limit is refused. Totals are estimates from Sarvam's published prices.
+
+- On your computer: `CREDIT_CAP` in `.env`, 100 by default
+- On the public site: 300 in total, 90 a day, and a daily allowance per visitor. Visitors are told apart by a hash of their address that changes every day
 
 ## How the counting works
 
-[MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) finds your joints in the browser. The elbow angle is measured in 3D, and a rep needs the arm to go below 105° and then back above 145°. With a gap between the two lines, camera jitter cannot count one push-up twice. Your body must also be roughly horizontal, so bending your arms while standing scores nothing.
+[MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) finds your joints in the browser. The elbow angle is measured in 3D, and a push-up needs the arm to go below 105° and then back above 145°. With a gap between the two, camera jitter cannot count one push-up twice. Your body must also be roughly horizontal, so bending your arms while standing scores nothing.
 
 It has been checked on one real video of six push-ups, where it counts six, and on the same video looped. Very dark rooms, loose sleeves and a camera facing you head-on will make it less accurate.
 
 ## Privacy
 
-Camera frames are processed on your device and are never uploaded. If you tick the third-umpire box, short clips of your voice go to Sarvam to be transcribed. Your scores stay in your browser.
+Camera frames are processed on your device and are never uploaded. The clip shows you in blocks about 5 pixels wide, so your face is hard to make out. Your interview answer, and what the referee hears if you turn it on, go to Sarvam to be turned into text. Your name, scores and answer are sent to Sarvam to write your lines. This app stores none of it on a server.
 
 ## Code map
 
-- `public/js/counter.js` turns joints into reps, `match.js` holds the rules, `lines.js` the stock commentary
-- `public/js/rival.js` holds the innings you chase, and packs one into a link
-- `public/js/sound.js` mixes voices with a crowd generated in code, `broadcast.js` paints the picture that gets recorded
-- `lib/budget.js` is the spending limit, `lib/sarvam.js` the four Sarvam calls, `server.js` keeps the key off the page
+- `public/js/counter.js` turns joints into reps, `match.js` holds the rules, `lines.js` the stock commentary and voices
+- `public/js/pixel.js` draws the athlete and scenery, `broadcast.js` the picture that gets recorded, `sound.js` mixes voices and crowd
+- `lib/api.js` is the whole API, shared by `server.js` (your computer) and `worker/index.js` (Cloudflare)
+- `lib/script.js` holds the prompts, `lib/sarvam.js` the four Sarvam calls, `lib/budget.js` the spending limit
 - `npm test` runs the tests, with a stand-in for Sarvam
 
 ## Credits

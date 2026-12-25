@@ -1,0 +1,13 @@
+{
+  "name": "aankhon-app",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "routes": [{ "pattern": "aankhon.djyo.tech/play*", "zone_name": "djyo.tech" }],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "durable_objects": { "bindings": [{ "name": "LEDGER", "class_name": "Ledger" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ledger"] }],
+  // Credits this public site may spend: in total, and in one day. Set the key with: npm run site-key
+  "vars": { "CREDIT_CAP": "300", "DAY_CAP": "90" }
+}

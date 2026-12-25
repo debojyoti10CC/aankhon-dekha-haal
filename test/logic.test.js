@@ -97,7 +97,7 @@ test('a whole match over HTTP with a stand-in for Sarvam: script, voices, hearin
       '/v1/chat/completions': () => ({ choices: [{ message: { content: JSON.stringify(Object.fromEntries(j.response_format.json_schema.schema.required.map((id) => [id, 'line ' + id]))) } }], usage: { prompt_tokens: 400, completion_tokens: 200 } }),
       '/text-to-speech': () => ({ audios: [Buffer.from('mp3:' + j.text).toString('base64')] }),
       '/speech-to-text': () => { assert.equal(o.body.get('model'), 'saaras:v4'); return { transcript: ' यार थक गया ' }; },
-      '/v2/systemone': () => ({ answers: { hurt: { noul: 0.02 }, kind: { choice: 'excuse', confidence: 0.8, probabilities: { excuse: 0.9 } } }, usage: { input_tokens: 150 } }),
+      '/v2/systemone': () => ({ answers: { hurt: { noul: 0.02 }, kind: { choice: 'excuse', confidence: 0.8, probabilities: { stop: 0.5, excuse: 0.4, other: 0.1 } } }, usage: { input_tokens: 150 } }),
     }[path]();
     return { ok: true, json: async () => reply };
   };
@@ -110,7 +110,7 @@ test('a whole match over HTTP with a stand-in for Sarvam: script, voices, hearin
     const wav = Buffer.from(toWav(new Float32Array(32000), 16000));
     assert.deepEqual(await (await post('/api/hear?lang=hi', wav)).json(), { said: 'यार थक गया' });
     assert.equal((await post('/api/hear?lang=xx', wav)).status, 400); assert.equal((await post('/api/hear?lang=hi', Buffer.alloc(300000))).status, 413);
-    assert.deepEqual(await (await post('/api/umpire', JSON.stringify({ said: 'यार थक गया' }))).json(), { hurt: 0.02, kind: 'excuse', confidence: 0.9 });
+    assert.deepEqual(await (await post('/api/referee', JSON.stringify({ said: 'यार थक गया' }))).json(), { hurt: 0.02, kind: 'excuse' });
     assert.ok(budget.spent > 0 && budget.spent < 0.5, String(budget.spent));
   } finally { app.close(); }
 });
@@ -138,4 +138,32 @@ test('the race is called when it turns, and never after the target is reached', 
   let t = 8000; const ev = []; for (let i = 0; i < 7; i++) ev.push(...m.rep(t += 1500)); assert.ok(!ev.includes('ahead')); assert.ok(ev.includes('win'));
   const n = new Match(20, { name: 'x', runs: 19, times: Array.from({ length: 19 }, (_, i) => 10 + i * 5) }); n.ready(0); n.rep(1000); assert.deepEqual(n.rep(2000), ['ahead', 'rep']); assert.deepEqual(n.times, [1, 2]);
   assert.equal(new Match(5).lead(100), null);
+});
+
+import { handle } from '../lib/api.js';
+import { VOICES } from '../public/js/lines.js';
+import { adaptPrompt, livePrompt, rightScript, tidy, truthful, verdictPrompt } from '../lib/script.js';
+const ask = (name, body, env, method = 'POST') => handle(new Request(`https://x.test/play/api/${name}`, { method, headers: { origin: 'https://x.test' }, ...(method === 'POST' && { body }) }), env);
+test('interview and verdict: any language in, pain noticed, only measured facts out', async () => {
+  let tries = 0; const calls = [], env = { hasKey: true, status: () => ({}), voice: async (l, w, t) => Buffer.from(`${l}${w}${t}`),
+    sarvam: { hear: async (w, l) => { calls.push(l); return ' কাঁধে  ব্যথা '; }, judge: async (s, when) => { calls.push(when); return { hurt: 0.93, kind: 'other' }; }, write: async (s, u) => { calls.push(u); return { verdict: tries++ ? 'রিয়া, দারুণ! 12!' : 'রিয়া, 13!' }; } } };
+  assert.deepEqual(await (await ask('interview', Buffer.from(toWav(new Float32Array(32000), 16000)), env)).json(), { said: 'কাঁধে ব্যথা', hurt: 0.93 }); assert.deepEqual(calls, ['unknown', 'before']);
+  const v = await (await ask('verdict', JSON.stringify({ lang: 'bn', name: 'রিয়া', runs: 12, target: 10, seconds: 31, bestRun: 9, halves: 2, said: 'hello "x"' }), env)).json();
+  assert.equal(Buffer.from(v.audio, 'base64').toString(), 'bnAরিয়া, দারুণ! 12!'); assert.match(calls.at(-1), /Push-ups: 12, target was 10[\s\S]*31 seconds[\s\S]*did not count: 2[\s\S]*"hello  x "/);
+  assert.equal((await ask('verdict', '{"lang":"__proto__"}', env)).status, 400); assert.equal((await ask('verdict', 'nope', env)).status, 400);
+  assert.equal((await ask('match', '{}', { ...env, allow: async () => false })).status, 429); assert.equal((await ask('match', '{}', { ...env, hasKey: false })).status, 503); assert.equal((await ask('constructor', '{}', env)).status, 404);
+});
+test('every language has two voices and working prompts, and cricket is gone', () => {
+  for (const l of Object.keys(VOICES)) { assert.ok(VOICES[l].A.speaker.includes(`_${l}_`) && VOICES[l].B.speaker.includes(`_${l}_`)); const f = { name: 'A', target: 5, said: 'x', runs: 1 }; for (const p of [livePrompt(l, f), verdictPrompt(l, f), adaptPrompt(l, [{ id: 'a', text: 'b' }])]) assert.ok(!/undefined/.test(p.system), l); }
+  for (const l of allStock()) assert.doesNotMatch(l.text, /cricket|wicket|innings|\brun\b|stadium|umpire|crease|रन|स्टेडियम|बल्ल|मैच|पारी/i, l.id);
+});
+
+test('a line in the wrong alphabet is never spoken', () => {
+  assert.ok(rightScript('bn', 'রাজু, floor কাঁপছে।')); assert.ok(!rightScript('bn', 'राजू আপনি')); assert.ok(!rightScript('hi', 'only English')); assert.ok(rightScript('en', 'Go!')); assert.ok(!rightScript('en', 'अरे go'));
+  assert.equal(tidy(' वाह {राजू} जी !', 99), 'वाह राजू जी!');
+});
+test('a verdict must match what was measured', () => {
+  const f = { name: 'Raju', runs: 6, target: 6, seconds: 34, bestRun: 2, halves: 0 };
+  assert.ok(truthful('Raju, 6 in 34 seconds!', f)); assert.ok(!truthful('Raju, 6 in 40 seconds!', f)); assert.ok(!truthful('Ramu, 6!', f)); assert.ok(!truthful('Raju, done!', f));
+  assert.ok(truthful('Raju ৬ push-ups ৩৪', f)); assert.ok(truthful('Raju ६, ३४', f)); assert.ok(!truthful('Raju ६, ३९', f)); assert.ok(truthful('Raju ౬ ౩౪', f)); assert.ok(truthful('Raju ௬ ௩௪', f));
 });

@@ -1,11 +1,11 @@
 /**
- * The innings you are chasing: your own last one, or a friend's from a link.
+ * The set you are racing: your own last one, or a friend's from a link.
  * A rival is { name, runs, times }, where times are the seconds at which each run came.
  */
 const MAX = 200;
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{M} .'-]/gu, '').trim().slice(0, 24);
 
-/** Runs the rival had made this many seconds into their innings. */
+/** Runs the rival had made this many seconds into their set. */
 export const runsAt = (rival, seconds) => { let n = 0; while (n < rival.times.length && rival.times[n] <= seconds) n++; return n; };
 
 /** The whole challenge lives after the # in the link, so it is never sent to any server. */

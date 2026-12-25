@@ -1,6 +1,6 @@
 import { runsAt } from './rival.js';
 
-/** The rules of the match. One push-up is one run; you chase your own last score. Pure logic, no browser. */
+/** The rules of a set. A "run" in this code is one counted push-up; you race your own last score. Pure logic, no browser. */
 export const SLOW_MS = 5000, ALL_OUT_MS = 15000, FIRST_REP_MS = 40000;
 const MILESTONES = [10, 20, 30, 40, 50, 75, 100];
 
@@ -51,7 +51,7 @@ export class Match {
     if (reason === 'hurt') return ['care'];
     return this.won ? ['wrap'] : ['lose'];
   }
-  /** seconds left before a resting player is all out, or null while there is no hurry */
+  /** seconds left before a resting player is timed out, or null while there is no hurry */
   countdown(t) {
     if (this.over || !this.runs) return null;
     const left = Math.ceil((ALL_OUT_MS - (t - this.lastRep)) / 1000);
@@ -75,7 +75,7 @@ export function streak(history, date) {
   while (days.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
-/** The innings to chase: the last day you played, or today's if this is your first day. */
+/** The set to race: the last day you played, or today's if this is your first day. */
 export function lastInnings(history, date) {
   const past = history.filter((h) => h.day !== dayKey(date) && h.runs > 0), last = past.at(-1) || history.at(-1);
   return last && last.runs > 0 ? last : null;

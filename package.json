@@ -9,6 +9,9 @@
     "start": "node server.js",
     "voices": "node scripts/make-voices.js",
     "smoke": "node scripts/smoke.js",
+    "demo-voices": "node scripts/make-demo.js",
+    "site-key": "node scripts/site-key.js",
+    "deploy": "npx --yes wrangler deploy",
     "test": "node --test test/*.test.js"
   },
   "license": "MIT"
