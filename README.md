@@ -45,7 +45,7 @@ npm run voices    # records the stock lines, about 6 credits, only needed once
 npm start         # http://localhost:5173
 ```
 
-Without a key the app still works, using your browser's built-in voice and the stock lines.
+Without a key or recorded voices the app still works, using your browser's built-in voice. That stand-in voice is not captured in the shared clip; the recorded commentators are.
 
 The public web page has no key behind it, so personal lines and the third umpire only run when you start the app yourself.
 
