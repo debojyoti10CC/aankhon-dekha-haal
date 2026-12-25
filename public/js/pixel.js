@@ -1,3 +1,4 @@
+import { DEEP, FOLD, SHADE, SKIN, cycleMs, figure, hopAt, limb, mix } from './figure.js';
 /** The pixel look: serif type cut into hard blocks, a small athlete, and a crowd made of loose pixels. */
 export const INK = '#2A0A20', PAPER = '#FCE7EE', WHITE = '#FFFFFF', PINK = '#D4145A', SUN = '#FFB81C', DIM = '#F0C3D2';
 export const SERIF = '"Tiro Devanagari Hindi"';
@@ -33,14 +34,14 @@ export function dissolve(x, l, t, w, h, { cell = 1, to = INK, time = 0, energy =
     x.fillStyle = d > 0.62 && hash(i, j, 40) < (d - 0.62) / 0.3 ? to : hash(i, j, 77) < 0.12 ? SUN : PINK; x.fillRect(l + i * cell, t + (flip ? rows - 1 - j : j) * cell, cell, cell);
   }
 }
-const SKIN = '#A5603A', SHADE = '#7F4528', FOLD = '#D9920A', SHADES = [INK, SKIN, SHADE, SUN, FOLD, PINK, WHITE].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
-const body = small(4, 4), mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-/** A limb: two circles and everything between them. */
-function limb(x, p, q, r1, r2, colour) { const a = Math.atan2(q[1] - p[1], q[0] - p[0]); x.fillStyle = colour; x.beginPath(); x.arc(...p, r1, a + Math.PI / 2, a - Math.PI / 2); x.arc(...q, r2, a - Math.PI / 2, a + Math.PI / 2); x.fill(); }
-/** The athlete, side-on, about 70 by 32 units; k is how many pixels a unit gets. bend is the elbow angle: 170 is up, 70 is down. */
-export function athlete(x, left, floor, bend, k = 2) {
-  const w = 74 * k, h = 38 * k, b = body, L = 10, a = bend * Math.PI / 180, d = 2 * L * Math.sin(a / 2), off = L * Math.cos(a / 2); if (b.canvas.width !== w || b.canvas.height !== h) { b.canvas.width = w; b.canvas.height = h; }
-  b.setTransform(k, 0, 0, k, 2 * k, 36 * k); b.clearRect(-2, -36, 74, 38); // the floor is y = 0
+const SHADES = [INK, SKIN, SHADE, SUN, FOLD, PINK, DEEP, WHITE].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
+const body = small(4, 4);
+/** The athlete, side-on, about 70 by 32 units; k is how many pixels a unit gets. For push-ups, pose is the elbow angle: 170 is up, 70 is down.
+ *  For the other exercises it is how far through a rep they are, 0 to 1 (see figure.js). */
+export function athlete(x, left, floor, pose, k = 2, move = 'pushups') {
+  const push = move === 'pushups', top = push ? 36 : 68, w = 74 * k, h = (top + 2) * k, b = body, L = 10, a = pose * Math.PI / 180, d = 2 * L * Math.sin(a / 2), off = L * Math.cos(a / 2); if (b.canvas.width !== w || b.canvas.height !== h) { b.canvas.width = w; b.canvas.height = h; }
+  b.setTransform(k, 0, 0, k, 2 * k, top * k); b.clearRect(-2, -top, 74, top + 2); // the floor is y = 0
+  if (!push) figure(b, move, pose); else {
   const W = [16, -1.6], S = [16, -2 - d], E = [W[0] + off, (W[1] + S[1]) / 2], F = [64, -6.5], H = mix(S, F, 0.42), K = mix(S, F, 0.72), len = Math.hypot(F[0] - S[0], F[1] - S[1]), u = [(F[0] - S[0]) / len, (F[1] - S[1]) / len], C = [S[0] - u[0] * 9.5, S[1] - u[1] * 9.5 - 0.5];
   const arm = (dx, skin, sleeve) => { const s = [S[0] + dx, S[1] + 1], e = [E[0] + dx, E[1]], t = [W[0] + dx, W[1]]; for (const o of [1, 0]) { limb(b, e, t, 1.9 + o, 1.5 + o, o ? INK : skin); limb(b, [t[0] + 0.6, t[1] + 0.2], [t[0] - 3, t[1] + 0.4], 1.3 + o, 1.1 + o, o ? INK : skin); limb(b, s, e, 2.7 + o, 2 + o, o ? INK : skin); } limb(b, s, mix(s, e, 0.38), 3, 2.8, sleeve); };
   arm(3.5, SHADE, FOLD);
@@ -51,10 +52,11 @@ export function athlete(x, left, floor, bend, k = 2) {
   }
   b.save(); b.translate(...C); b.rotate(-0.95 + Math.atan2(u[1], u[0])); // the head's own up is towards the crown
   b.beginPath(); b.arc(0, 0, 4.7, 0, 7); b.clip(); b.fillStyle = INK; b.fillRect(-6, -6, 12, 4.6); b.fillRect(1.6, -6, 6, 8.6); b.fillStyle = PINK; b.fillRect(-6, -2.2, 12, 1.7); b.fillStyle = INK; b.fillRect(-3.4, 0.5, 1.1, 1.5); b.restore();
-  arm(0, SKIN, SUN);
+  arm(0, SKIN, SUN); }
   b.setTransform(1, 0, 0, 1, 0, 0); const img = b.getImageData(0, 0, w, h), p = img.data; // snap every pixel to one flat colour
   for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 128) { p[i + 3] = 0; continue; } let best = 1e9, c; for (const q of SHADES) { const e = (q[0] - p[i]) ** 2 + (q[1] - p[i + 1]) ** 2 + (q[2] - p[i + 2]) ** 2; if (e < best) { best = e; c = q; } } p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; p[i + 3] = 255; }
-  b.putImageData(img, 0, 0); x.drawImage(b.canvas, Math.round(left) - 2 * k, floor - 36 * k);
+  if (!push) { const wide = Math.round((move === 'situps' ? 58 : 30) - hopAt(move, pose) * 4) * k; x.fillStyle = DIM; x.fillRect(Math.round(left + (move === 'situps' ? 43 : 36) * k - wide / 2), floor + 1, wide, k); } // a shadow that shrinks as the feet leave the floor
+  b.putImageData(img, 0, 0); x.drawImage(b.canvas, Math.round(left) - 2 * k, floor - top * k);
 }
 /** Paper above, the crowd of pixels below, and the floor between them. */
 export function scene(x, w, h, floor, time, energy = 0, to = INK, cell = 2) {
@@ -62,3 +64,8 @@ export function scene(x, w, h, floor, time, energy = 0, to = INK, cell = 2) {
   x.fillStyle = PAPER; x.fillRect(0, floor + cell, w, h - floor); dissolve(x, 0, floor + cell, w, h - floor - cell, { cell, time, energy: energy * 0.6, to }); x.fillStyle = INK; x.fillRect(0, floor, w, 1);
 }
 export const idleBend = (t) => { const p = t % 2600; return p < 700 ? 170 - p / 7 : p < 1000 ? 70 : p < 1600 ? 70 + (p - 1000) / 6 : 170; };
+/** The athlete's pose at a moment, on a loop, and a still one for pictures. */
+export const poseAt = (move, t) => move === 'pushups' ? idleBend(t) : t % cycleMs(move) / cycleMs(move);
+export const stillPose = (move, resting) => move === 'pushups' ? (resting ? 170 : 100) : resting ? 0 : 0.47;
+/** 0 to 1, highest as a rep is finished: the crowd jumps with it. */
+export const joyAt = (move, t) => { const ms = move === 'pushups' ? 2600 : cycleMs(move), peak = { pushups: 1750, squats: 1950, lunges: 2500, situps: 1300, jacks: 560 }[move]; return Math.max(0, 1 - Math.abs(t % ms - peak) / 500); };

@@ -1,6 +1,6 @@
 import { runsAt } from './rival.js';
 
-/** The rules of a set. A "run" in this code is one counted push-up; you race your own last score. Pure logic, no browser. */
+/** The rules of a set. A "run" in this code is one counted rep; you race your own last score. Pure logic, no browser. */
 export const SLOW_MS = 5000, ALL_OUT_MS = 15000, FIRST_REP_MS = 40000;
 const MILESTONES = [10, 20, 30, 40, 50, 75, 100];
 
@@ -80,4 +80,4 @@ export function lastInnings(history, date) {
   const past = history.filter((h) => h.day !== dayKey(date) && h.runs > 0), last = past.at(-1) || history.at(-1);
   return last && last.runs > 0 ? last : null;
 }
-export const nextTarget = (history, date) => (lastInnings(history, date)?.runs ?? 9) + 1;
+export const nextTarget = (history, date, first = 10) => (lastInnings(history, date)?.runs ?? first - 1) + 1;

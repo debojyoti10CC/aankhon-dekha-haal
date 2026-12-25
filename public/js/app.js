@@ -5,8 +5,9 @@ import { fromLink, toLink } from './rival.js';
 import { Sound } from './sound.js';
 import { Ears, isEcho, quickCall, recordAnswer } from './ears.js';
 import { Broadcast, scorecard } from './broadcast.js';
-import { PINK, SUN, WHITE, athlete, idleBend, loadType, pixelHeadings, scene, setPx } from './pixel.js';
+import { PINK, SUN, WHITE, athlete, joyAt, loadType, pixelHeadings, poseAt, scene, setPx, stillPose } from './pixel.js';
 import { LINES, VOICES } from './lines.js';
+import { MOVES, moveOf } from './moves.js';
 
 const $ = (id) => document.getElementById(id);
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm';
@@ -20,7 +21,9 @@ const store = {
 };
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let friend = fromLink(location.hash), live = false, poseReady = null, game = null, sound = null, result = null, said = '';
+let friend = fromLink(location.hash), live = false, poseReady = null, game = null, sound = null, result = null, said = '', move = 'pushups';
+/** Each exercise has its own scores. Push-ups came first, so theirs has the plain name. */
+const past = (m) => m === 'pushups' ? 'history' : `history-${m}`, days = (m) => store.get(past(m), []), everyDay = () => Object.keys(MOVES).flatMap(days), plain = (m) => MOVES[m].title.toLowerCase();
 
 /* ---------- the athlete on the home page ---------- */
 function hero() {
@@ -28,26 +31,30 @@ function hero() {
   const fit = () => { if (!c.clientWidth) return; const s = innerWidth < 860 ? 2 : Math.max(2, Math.round(c.clientWidth / 480)); c.width = Math.ceil(c.clientWidth / s); c.height = Math.ceil(c.clientHeight / s); last = 0; };
   const paint = (t) => {
     requestAnimationFrame(paint); if ($('home').hidden || (last && (still || t - last < 66))) return; last = t; // about 15 steps a second, like an old game
-    const p = t % 2600, floor = Math.round(innerWidth < 860 ? c.height * 0.76 : c.height * Math.min(0.84, innerHeight * 0.86 / c.clientHeight)); scene(x, c.width, c.height, floor, still ? 1 : t, still ? 0 : Math.max(0, 1 - Math.abs(p - 1750) / 500) * 0.55); // the crowd jumps as the arms lock out
-    athlete(x, Math.round(c.width * (innerWidth < 860 ? 0.5 : 0.54) - 70), floor, still ? 120 : idleBend(t));
+    const floor = Math.round(innerWidth < 860 ? c.height * 0.84 : c.height * Math.min(0.84, innerHeight * 0.86 / c.clientHeight)); scene(x, c.width, c.height, floor, still ? 1 : t, still ? 0 : joyAt(move, t) * (move === 'jacks' ? 0.3 : 0.55)); // the crowd jumps as the arms lock out
+    const k = innerWidth < 860 && move !== 'pushups' ? 1.5 : 2; // the whole body has to fit on a phone
+    athlete(x, Math.round(c.width * (innerWidth < 860 ? 0.5 : 0.54) - 35 * k), floor, still ? stillPose(move, false) : poseAt(move, t), k, move);
   };
   new ResizeObserver(fit).observe(c); fit(); requestAnimationFrame(paint);
 }
 
 /* ---------- home ---------- */
 function home() {
-  const h = store.get('history', []), now = new Date();
-  $('target').value = friend ? friend.runs + 1 : nextTarget(h, now); $('name').value = store.get('name', '');
+  move = friend ? friend.move : moveOf(store.get('move', 'pushups'));
+  const h = days(move), now = new Date(), info = MOVES[move];
+  for (const i of document.querySelectorAll('[name=move]')) { i.checked = i.value === move; i.disabled = !!friend && !i.checked; }
+  $('goal').textContent = `${info.title} to beat`; $('mine').textContent = `Your ${plain(move)}`; $('title').dataset.px = `Your ${plain(move)},|called live.`; if ($('home').hidden === false) setPx($('title'));
+  $('target').value = friend ? friend.runs + 1 : nextTarget(h, now, info.first); $('name').value = store.get('name', '');
   said = '';
-  const s = streak(h, now), last = h.at(-1);
-  $('friend').hidden = !friend; if (friend) $('friendtext').textContent = `${friend.name} did ${friend.runs}. Your turn.`;
-  $('why').textContent = friend ? `One more than ${friend.name} wins it.` : last ? `Your last score was ${lastInnings(h, now).runs}. Beat it by one.` : 'Ten is a good start. After today, you race your own last score.';
+  const s = streak(everyDay(), now), last = h.at(-1);
+  $('friend').hidden = !friend; if (friend) $('friendtext').textContent = `${friend.name} did ${friend.runs} ${plain(friend.move)}. Your turn.`;
+  $('why').textContent = friend ? `One more than ${friend.name} wins it.` : last ? `Your last score was ${lastInnings(h, now).runs}. Beat it by one.` : `${info.first === 20 ? 'Twenty' : 'Ten'} is a good start. After today, you race your own last score.`;
   $('streak').textContent = s > 1 ? `${s} days in a row` : '';
   $('wall').replaceChildren(...h.slice(-6).map((r) => {
     const li = document.createElement('li'), d = document.createElement('span'), n = document.createElement('b'); li.innerHTML = `<i aria-hidden="true">${'<em></em>'.repeat(Math.min(r.runs, 48))}</i>`;
     d.textContent = new Date(r.day + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); n.textContent = r.runs; li.prepend(d); li.append(n); return li;
   }));
-  $('empty').hidden = h.length > 0; show('home');
+  $('empty').hidden = h.length > 0; show('home'); setPx($('title'));
 }
 const show = (id) => { for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== id; window.scrollTo(0, 0); };
 const note = (msg) => { $('note').textContent = msg; $('note').hidden = !msg; };
@@ -88,28 +95,28 @@ async function listen() {
     const r = await api('interview', wav, 'audio/wav'); if ($('ask').hidden) return;
     if (!r.said) return again('Nothing came through. Speak a little closer, or skip the interview.');
     $('said').textContent = r.said; $('said').hidden = false; $('meter').hidden = true; $('talk').disabled = false;
-    if (r.hurt >= 0.5) { setPx($('askq'), 'Rest today.'); $('askhelp').textContent = 'It sounds like something hurts or you are unwell. Skip push-ups until it passes, and see a doctor if it does not.'; $('talk').textContent = 'Back to the start'; $('talk').onclick = home; $('skip').textContent = 'You heard me wrong, I am fine'; return; }
+    if (r.hurt >= 0.5) { setPx($('askq'), 'Rest today.'); $('askhelp').textContent = 'It sounds like something hurts or you are unwell. Skip the workout until it passes, and see a doctor if it does not.'; $('talk').textContent = 'Back to the start'; $('talk').onclick = home; $('skip').textContent = 'You heard me wrong, I am fine'; return; }
     said = r.said; setPx($('askq'), 'They will use that.'); $('askhelp').textContent = 'You said:'; $('talk').textContent = 'Start the set'; $('talk').onclick = () => start(false); $('skip').textContent = 'Say it again'; $('skip').onclick = interview;
   } catch (e) { again(`${e.message}. Try again, or skip the interview.`); }
 }
 
 /* ---------- the set ---------- */
 async function start(demo) {
-  answer?.stop(); const lang = document.querySelector('[name=lang]:checked').value, name = $('name').value.trim(), history = store.get('history', []);
+  answer?.stop(); const lang = document.querySelector('[name=lang]:checked').value, name = $('name').value.trim(), mv = demo ? 'pushups' : move, info = MOVES[mv], history = days(mv);
   const target = demo ? DEMO.target : Math.min(200, Math.max(1, Math.round(+$('target').value) || 10));
   const prev = lastInnings(history, new Date()), mine = prev?.times && { name: 'last time', runs: prev.runs, times: prev.times };
   store.set('language', lang); if (!demo) store.set('name', name);
-  note(''); game?.stop(); show('stage'); $('help').hidden = false; $('status').textContent = 'Getting the camera ready';
+  note(''); game?.stop(); show('stage'); $('help').hidden = false; $('status').textContent = 'Getting the camera ready'; $('where').textContent = info.help; $('screen').setAttribute('aria-label', `Live picture with your count of ${plain(mv)}`);
   sound?.ctx.close(); sound = new Sound((line) => { if (game) game.tv.caption = { ...line, t: performance.now() }; $('spoken').textContent = line.text; });
   sound.resume();
-  const g = game = { demo, name, lang, match: new Match(target, demo ? DEMO.rival : friend || mine), counter: new RepCounter(), tv: new Broadcast($('screen')), said: demo ? '' : said, overruled: 0, slips: 0, alive: true, stop: () => stopGame(g) };
+  const g = game = { move: mv, demo, name, lang, match: new Match(target, demo ? DEMO.rival : friend || mine), counter: new RepCounter(mv), tv: new Broadcast($('screen'), mv), said: demo ? '' : said, overruled: 0, slips: 0, alive: true, stop: () => stopGame(g) };
   if (!demo && friend && target > friend.runs) g.match.beat = friend.name;
   $('quote').hidden = !g.said; $('quote').textContent = `Interview: "${g.said}"`;
   const video = g.video = $('video');
   try {
-    const stock = sound.load(lang);
+    const stock = sound.load(lang, mv);
     const opened = demo ? openDemo(video) : openCamera(video, g);
-    if (live && !demo) api('match', { lang, name, said: g.said, target, last: prev?.runs || 0, streak: streak(history, new Date()), rival: friend && { name: friend.name, runs: friend.runs } }).then((r) => g.alive && sound.addLive(r.lines)).catch((e) => console.warn('Live lines unavailable:', e.message));
+    if (live && !demo) api('match', { move: mv, lang, name, said: g.said, target, last: prev?.runs || 0, streak: streak(everyDay(), new Date()), rival: friend && { name: friend.name, runs: friend.runs } }).then((r) => g.alive && sound.addLive(r.lines)).catch((e) => console.warn('Live lines unavailable:', e.message));
     const extra = demo && fetch(`audio/demo-${lang}.json`).then((r) => r.ok ? r.json() : null).then(async (d) => { if (!d || !g.alive) return; g.said = d.said; g.name = d.name; g.verdict = Promise.resolve(d.verdict); $('quote').textContent = `Interview: "${d.said}"`; $('quote').hidden = false; await sound.addLive(d.lines); }).catch(() => {});
     poseReady ??= loadPose().catch((e) => { poseReady = null; throw e; });
     const [pose] = await Promise.all([poseReady, opened, stock, extra, loadType(), document.fonts.load('500 20px "Geist Mono"')]);
@@ -162,13 +169,9 @@ function stopGame(g) {
   if (g.rec?.state === 'recording') g.rec.stop(); g.awake?.release(); sound?.stopAll();
 }
 
-const SETUP = {
-  seeNobody: 'Step into the picture', seeFar: 'Move back so your arms and hips are in view',
-  seeSide: 'Get into push-up position, side-on to the camera', seeArms: 'Straighten your arms to begin',
-};
 /** The player is two metres away, so setup help is spoken too: once it has been true for a while, and not on repeat. */
 function guide(g, step, t) {
-  $('status').textContent = SETUP[step];
+  $('status').textContent = step === 'seeNobody' ? 'Step into the picture' : MOVES[g.move][{ seeFar: 'far', seeSide: 'side', seeArms: 'ready' }[step]];
   if (step !== g.step) { g.step = step; g.stepAt = t; }
   if (t - g.stepAt > 2500 && t - (g.guidedAt ?? -1e9) > (step === g.guided ? 12000 : 4000) && !sound.talking) { g.guidedAt = t; g.guided = step; sound.say(step); }
 }
@@ -184,19 +187,19 @@ function frame(g, pose, t) {
   if (v.readyState >= 2 && v.currentTime !== g.at) {
     g.at = v.currentTime;
     g.stampMs = Math.max(t, g.stampMs + 1); const r = pose.detectForVideo(v, g.stampMs);
-    g.lm = r.landmarks[0]; const p = readPose(g.lm, r.worldLandmarks[0], v.videoWidth / v.videoHeight), e = g.counter.update(p, t);
-    if (m.started === null) guide(g, !g.lm ? 'seeNobody' : !p ? 'seeFar' : !p.flat ? 'seeSide' : 'seeArms', t);
+    g.lm = r.landmarks[0]; const p = readPose(g.lm, r.worldLandmarks[0], v.videoWidth / v.videoHeight, g.move), e = g.counter.update(p, t);
+    if (m.started === null) guide(g, !g.lm ? 'seeNobody' : !p ? 'seeFar' : !p.posed ? 'seeSide' : 'seeArms', t);
     if (e?.type === 'ready' && m.started === null) { $('help').hidden = true; if (g.rec?.state === 'inactive') { g.rec.start(1000); g.recAt = t; } call(g, m.ready(t), t); sound.crowdDoes('cheer', 0.8); }
     if (e?.type === 'rep') { const ev = m.rep(t); if (ev[0] === 'need3') keepTheFinish(g, t); call(g, ev, t); g.tv.bump(t, ev[0] === 'win' ? 1 : ev.length > 1 ? 0.75 : 0.45); }
     if (e?.type === 'half') call(g, m.half(), t);
-    if (DEBUG) window.__last = { runs: m.runs, elbow: g.counter.elbow, phase: g.counter.phase };
+    if (DEBUG) window.__last = { runs: m.runs, angle: g.counter.angle, phase: g.counter.phase };
   }
   call(g, m.tick(t), t);
   if (g.demo && v.ended && !m.over) finish(g, 'declared');
   g.tv.draw(v, g.lm, m, t, { talking: sound.talking, credit: g.demo && !m.over && DEMO.credit, outro: g.demo && m.over });
 }
 
-const STAMP = { win: ['Target done!', SUN, 2600], need1: ['Last one!', WHITE, 1300], need3: ['3 to go.', WHITE, 1300], halfway: ['Halfway.', WHITE, 1200], half: ['Too high!', PINK, 1000], notout: ['Keep going!', SUN, 1800] };
+const STAMP = { win: ['Target done!', SUN, 2600], need1: ['Last one!', WHITE, 1300], need3: ['3 to go.', WHITE, 1300], halfway: ['Halfway.', WHITE, 1200], half: ['Not enough!', PINK, 1000], notout: ['Keep going!', SUN, 1800] };
 function call(g, events, t) {
   if (!events.length) return;
   const e = events[0], m = g.match;
@@ -206,7 +209,7 @@ function call(g, events, t) {
   if (rep || e === 'win') sound.count(m.runs / m.target);
   if (e === 'win') sound.crowdDoes('roar'); else if (rep) sound.crowdDoes(events.length > 1 ? 'cheer' : 'clap', events.length > 1 ? 0.9 : 0.6); else if (e === 'half') sound.crowdDoes('aww'); else if (e === 'notout') sound.crowdDoes('cheer'); else if (e === 'wrap') sound.crowdDoes('clap');
   sound.say(e);
-  if (m.over && !g.closing) { g.closing = true; if (m.over === 'hurt' || !m.runs) g.verdict = null; else if (live && !g.demo) g.verdict = api('verdict', { lang: g.lang, name: g.name, said: g.said, runs: m.runs, target: m.target, seconds: m.seconds, bestRun: m.bestRun, halves: m.halves, rival: m.rival?.friend && { name: m.rival.name, runs: m.rival.runs } }).catch((err) => { console.warn('No verdict:', err.message); return null; }); waitThenResult(g); }
+  if (m.over && !g.closing) { g.closing = true; if (m.over === 'hurt' || !m.runs) g.verdict = null; else if (live && !g.demo) g.verdict = api('verdict', { move: g.move, lang: g.lang, name: g.name, said: g.said, runs: m.runs, target: m.target, seconds: m.seconds, bestRun: m.bestRun, halves: m.halves, rival: m.rival?.friend && { name: m.rival.name, runs: m.rival.runs } }).catch((err) => { console.warn('No verdict:', err.message); return null; }); waitThenResult(g); }
 }
 function finish(g, reason) { if (g?.alive && !g.match.over) call(g, g.match.end(reason, performance.now()), performance.now()); }
 
@@ -236,17 +239,17 @@ async function showResult(g) {
   let clip = null;
   if (g.rec?.state === 'recording') { await new Promise((r) => { g.rec.onstop = r; g.rec.stop(); }); clip = new File(g.chunks, `aankhon-dekha-haal-${m.runs}.${g.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: g.type }); }
   if (!g.alive) return;
-  g.stop(); if (DEBUG) window.__clip = clip; let h = store.get('history', []);
-  if (!g.demo && m.runs > 0) { h = addResult(h, { runs: m.runs, target: m.target, times: m.times }, now); store.set('history', h); }
-  const card = scorecard(m, { name: g.demo ? 'Demo' : g.name, streakDays: g.demo ? 0 : streak(h, now), date: now });
-  $('card').src = card.toDataURL('image/png'); $('card').alt = `Scorecard: ${m.runs} push-ups, target ${m.target}`;
+  g.stop(); if (DEBUG) window.__clip = clip; let h = days(g.move);
+  if (!g.demo && m.runs > 0) { h = addResult(h, { runs: m.runs, target: m.target, times: m.times }, now); store.set(past(g.move), h); }
+  const card = scorecard(m, { name: g.demo ? 'Demo' : g.name, streakDays: g.demo ? 0 : streak(everyDay(), now), date: now, move: g.move });
+  $('card').src = card.toDataURL('image/png'); $('card').alt = `Scorecard: ${m.runs} ${plain(g.move)}, target ${m.target}`;
   if (result?.url) URL.revokeObjectURL(result.url);
-  result = { clip, url: clip && URL.createObjectURL(clip), card: await new Promise((r) => card.toBlob(r, 'image/png')), text: `${m.runs} push-ups${m.won ? `, target of ${m.target} done` : ''}, with two commentators shouting at me. Beat it: ${HOME}` };
+  result = { clip, url: clip && URL.createObjectURL(clip), card: await new Promise((r) => card.toBlob(r, 'image/png')), text: `${m.runs} ${plain(g.move)}${m.won ? `, target of ${m.target} done` : ''}, with two commentators shouting at me. Beat it: ${HOME}` };
   $('replay').hidden = !clip; if (clip) $('replay').src = result.url;
   const head = m.over === 'hurt' ? 'Rest up.' : m.won ? 'Target done.' : m.runs >= m.target * 0.7 ? 'So close.' : m.runs ? 'Good set.' : 'Nothing counted.';
-  $('detail').textContent = m.over === 'hurt' ? 'You stopped when something hurt. That is the right call. If it keeps hurting, see a doctor.' : g.demo ? 'That was the demo. Now do your own.' : m.runs ? `Tomorrow you go for ${nextTarget(h, new Date(now.getTime() + 864e5))}.` : 'Lie side-on to the camera with your whole body in view, then try again.';
+  $('detail').textContent = m.over === 'hurt' ? 'You stopped when something hurt. That is the right call. If it keeps hurting, see a doctor.' : g.demo ? 'That was the demo. Now do your own.' : m.runs ? `Tomorrow you go for ${nextTarget(h, new Date(now.getTime() + 864e5))}.` : `${MOVES[g.move].side}, then try again.`;
   const v = g.heardVerdict; $('spokenverdict').hidden = !v; if (v) { $('verdicttext').textContent = v.text; $('verdicttext').lang = g.lang; $('hearagain').onclick = () => { $('replay').pause(); sound.tell(v.text, v.audio); }; }
-  $('share').hidden = !clip; $('challenge').hidden = g.demo || !m.runs || m.runs >= 200; $('challenge').textContent = 'Challenge a friend'; result.set = { name: g.name, runs: m.runs, times: m.times }; show('result'); setPx($('verdict'), head);
+  $('share').hidden = !clip; $('challenge').hidden = g.demo || !m.runs || m.runs >= 200; $('challenge').textContent = 'Challenge a friend'; result.set = { name: g.name, runs: m.runs, times: m.times, move: g.move }; show('result'); setPx($('verdict'), head);
 }
 function save(blob, name) { const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 
@@ -261,7 +264,7 @@ $('share').onclick = async () => {
 };
 $('challenge').onclick = async () => {
   const local = /^(localhost|127\.|\[)/.test(location.hostname), url = toLink(local ? HOME : location.origin + location.pathname, result.set);
-  const text = `I did ${result.set.runs} push-ups with two commentators shouting at me. Can you beat it?`;
+  const text = `I did ${result.set.runs} ${plain(result.set.move)} with two commentators shouting at me. Can you beat it?`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text, url }); } catch { /* closed */ } return; }
   try { await navigator.clipboard.writeText(`${text} ${url}`); $('challenge').textContent = 'Link copied. Paste it to a friend'; } catch { prompt('Copy this link:', url); }
 };
@@ -277,6 +280,8 @@ async function languages() {
   const pack = await fetch('audio/pack.json').then((r) => r.json()).catch(() => ({})), ok = Object.keys(VOICES).filter((l) => LINES[l] || pack[`${l}-start-0`]), pick = ok.includes(store.get('language', 'en')) ? store.get('language', 'en') : 'en';
   $('langs').innerHTML = ok.map((l) => `<label><input type="radio" name="lang" value="${l}"${l === pick ? ' checked' : ''}><span>${VOICES[l].english}</span></label>`).join('');
 }
+$('moves').innerHTML = Object.entries(MOVES).map(([id, m]) => `<label><input type="radio" name="move" value="${id}"><span>${m.short || m.title}</span></label>`).join('');
+$('moves').onchange = (e) => { store.set('move', e.target.value); store.set('name', $('name').value.trim()); const y = scrollY; home(); scrollTo(0, y); };
 $('meter').innerHTML = '<i></i>'.repeat(24);
 $('play').disabled = $('demo').disabled = true; languages().then(() => { $('play').disabled = $('demo').disabled = false; });
 home(); hero(); pixelHeadings();

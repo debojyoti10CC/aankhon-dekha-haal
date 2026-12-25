@@ -1,7 +1,7 @@
 {
   "name": "aankhon-dekha-haal",
   "version": "1.0.0",
-  "description": "Your push-ups, called live like a cricket run chase. Built on Sarvam AI.",
+  "description": "Your home workout, called live by two commentators. Built on Sarvam AI.",
   "type": "module",
   "private": true,
   "engines": { "node": ">=20" },

@@ -16,7 +16,7 @@ function run(counter, path, { flat = true, noise = 4 } = {}) {
   const rnd = () => ((seed = seed * 16807 % 2147483647) / 2147483647 - 0.5) * 2 * noise;
   for (const [to, ms] of path) {
     const n = Math.round(ms / 33), from = e;
-    for (let i = 1; i <= n; i++) { t += 33; e = from + (to - from) * i / n; const ev = counter.update({ elbow: e + rnd(), flat }, t); if (ev) out.push(ev.type); }
+    for (let i = 1; i <= n; i++) { t += 33; e = from + (to - from) * i / n; const ev = counter.update({ angle: e + rnd(), posed: flat }, t); if (ev) out.push(ev.type); }
   }
   return out;
 }
@@ -127,7 +127,7 @@ test('a resting player sees a countdown before being all out', () => {
 import { fromLink, runsAt, toLink } from '../public/js/rival.js';
 test('a challenge link carries the whole innings and survives rubbish', () => {
   const times = [1.2, 2.9, 5, 60.4], link = toLink('https://x.test/play/', { name: 'आशा <b>', runs: 4, times });
-  assert.deepEqual(fromLink(new URL(link).hash), { name: 'आशा b', runs: 4, times, friend: true }); assert.equal(new URL(link).search, '');
+  assert.deepEqual(fromLink(new URL(link).hash), { name: 'आशा b', runs: 4, times, move: 'pushups', friend: true }); assert.equal(new URL(link).search, '');
   for (const h of ['', '#', '#chase=0', '#chase=9999', '#chase=x', '#chase=1.5']) assert.equal(fromLink(h), null, h);
   assert.deepEqual(fromLink('#chase=3&pace=zz').times, []); assert.equal(fromLink('#chase=3').name, 'A friend');
   assert.equal(runsAt({ times }, 0), 0); assert.equal(runsAt({ times }, 5), 3);
@@ -149,7 +149,7 @@ test('interview and verdict: any language in, pain noticed, only measured facts 
     sarvam: { hear: async (w, l) => { calls.push(l); return ' কাঁধে  ব্যথা '; }, judge: async (s, when) => { calls.push(when); return { hurt: 0.93, kind: 'other' }; }, write: async (s, u) => { calls.push(u); return { verdict: tries++ ? 'রিয়া, দারুণ! 12!' : 'রিয়া, 13!' }; } } };
   assert.deepEqual(await (await ask('interview', Buffer.from(toWav(new Float32Array(32000), 16000)), env)).json(), { said: 'কাঁধে ব্যথা', hurt: 0.93 }); assert.deepEqual(calls, ['unknown', 'before']);
   const v = await (await ask('verdict', JSON.stringify({ lang: 'bn', name: 'রিয়া', runs: 12, target: 10, seconds: 31, bestRun: 9, halves: 2, said: 'hello "x"' }), env)).json();
-  assert.equal(Buffer.from(v.audio, 'base64').toString(), 'bnAরিয়া, দারুণ! 12!'); assert.match(calls.at(-1), /Push-ups: 12, target was 10[\s\S]*31 seconds[\s\S]*did not count: 2[\s\S]*"hello  x "/);
+  assert.equal(Buffer.from(v.audio, 'base64').toString(), 'bnAরিয়া, দারুণ! 12!'); assert.match(calls.at(-1), /Push-ups: 12, target was 10[\s\S]*31 seconds[\s\S]*Half push-up attempts that did not count: 2[\s\S]*"hello  x "/);
   assert.equal((await ask('verdict', '{"lang":"__proto__"}', env)).status, 400); assert.equal((await ask('verdict', 'nope', env)).status, 400);
   assert.equal((await ask('match', '{}', { ...env, allow: async () => false })).status, 429); assert.equal((await ask('match', '{}', { ...env, hasKey: false })).status, 503); assert.equal((await ask('constructor', '{}', env)).status, 404);
 });
@@ -159,11 +159,39 @@ test('every language has two voices and working prompts, and cricket is gone', (
 });
 
 test('a line in the wrong alphabet is never spoken', () => {
-  assert.ok(rightScript('bn', 'রাজু, floor কাঁপছে।')); assert.ok(!rightScript('bn', 'राजू আপনি')); assert.ok(!rightScript('hi', 'only English')); assert.ok(rightScript('en', 'Go!')); assert.ok(!rightScript('en', 'अरे go'));
+  assert.ok(rightScript('bn', 'রাজু, floor কাঁপছে।')); assert.ok(!rightScript('bn', 'राजू আপনি')); assert.ok(!rightScript('bn', 'নিচের ଲୋକ')); assert.ok(!rightScript('hi', 'only English')); assert.ok(rightScript('en', 'Go!')); assert.ok(!rightScript('en', 'अरे go'));
   assert.equal(tidy(' वाह {राजू} जी !', 99), 'वाह राजू जी!');
 });
 test('a verdict must match what was measured', () => {
   const f = { name: 'Raju', runs: 6, target: 6, seconds: 34, bestRun: 2, halves: 0 };
   assert.ok(truthful('Raju, 6 in 34 seconds!', f)); assert.ok(!truthful('Raju, 6 in 40 seconds!', f)); assert.ok(!truthful('Ramu, 6!', f)); assert.ok(!truthful('Raju, done!', f));
   assert.ok(truthful('Raju ৬ push-ups ৩৪', f)); assert.ok(truthful('Raju ६, ३४', f)); assert.ok(!truthful('Raju ६, ३९', f)); assert.ok(truthful('Raju ౬ ౩౪', f)); assert.ok(truthful('Raju ௬ ௩௪', f));
+});
+
+import { RULES } from '../public/js/counter.js';
+import { MOVES, moveOf } from '../public/js/moves.js';
+import { linesFor } from '../public/js/lines.js';
+import { readFileSync } from 'node:fs';
+test('every exercise counts full reps, refuses halves, and waits for the player to settle', () => {
+  assert.deepEqual(Object.keys(RULES), Object.keys(MOVES));
+  for (const [move, r] of Object.entries(RULES)) {
+    const top = Math.min(175, r.up + 20), low = r.down - 20, one = [[low, 500], [low, 150], [top, 500], [top, 200]], c = new RepCounter(move);
+    const ev = run(c, [[top, 300], [top, 1500], ...Array(7).fill(one).flat()], { noise: 2 }); assert.equal(ev[0], 'ready', move); assert.equal(c.reps, 7, move);
+    const h = run(c, [[(r.down + r.tried) / 2, 500], [top, 500], [top, 300]], { noise: 1 }); assert.equal(c.reps, 7, move); assert.ok(h.includes('half'), move);
+  }
+  const quick = new RepCounter('jacks'); run(quick, [[160, 250], ...Array(5).fill([[30, 450], [160, 450]]).flat()], { noise: 2 }); assert.equal(quick.reps, 4); // no pause at the start: the first one is the warm-up
+});
+test('no exercise borrows push-up talk, and every moment has a line in every language', () => {
+  const events = Object.keys(linesFor('en', LINES.en, 'pushups')).sort();
+  for (const lang of Object.keys(VOICES)) {
+    const all = LINES[lang] ?? JSON.parse(readFileSync(new URL(`../public/audio/lines-${lang}.json`, import.meta.url)));
+    for (const move of Object.keys(MOVES)) {
+      const own = linesFor(lang, all, move); assert.deepEqual(Object.keys(own).sort(), events, lang + move);
+      if (move !== 'pushups') for (const l of Object.values(own).flat()) assert.doesNotMatch(l.text, /push-?up|\bfloor\b|फ़र्श|মেঝে/i, l.id);
+    }
+  }
+});
+test('the exercise travels with a challenge and into the prompts', () => {
+  const f = fromLink(new URL(toLink('https://x.test/', { name: 'A', runs: 1, times: [2], move: 'squats' })).hash); assert.equal(f.move, 'squats'); assert.equal(fromLink('#chase=3&move=constructor').move, 'pushups'); assert.equal(moveOf('x'), 'pushups');
+  const p = livePrompt('en', { move: 'jacks', name: 'A', target: 5, streak: 0 }); assert.match(p.system + p.user, /jumping jacks/); assert.doesNotMatch(p.system + p.user, /push-up|undefined/i);
 });

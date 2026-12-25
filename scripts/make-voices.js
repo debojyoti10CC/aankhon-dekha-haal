@@ -19,8 +19,7 @@ const budget = new Budget(fileURLToPath(new URL('../data/credits.json', import.m
 
 async function linesFor(lang) {
   if (LINES[lang]) return LINES[lang];
-  const saved = await load(`lines-${lang}.json`, null); if (saved) return saved;
-  const source = [...stockOf('en', LINES.en)], out = {};
+  const out = await load(`lines-${lang}.json`, {}), source = [...stockOf('en', LINES.en)].filter((l) => !out[l.event]); if (!source.length) return out;
   for (let i = 0; i < source.length; i += 14) {
     const part = source.slice(i, i + 14).map((l) => ({ ...l, id: `${l.event}_${l.id.split('-').pop()}` }));
     const p = adaptPrompt(lang, part), got = await sarvam.write(p.system, p.user, p.schema, 5000);

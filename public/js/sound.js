@@ -1,4 +1,4 @@
-import { LINES, stockId } from './lines.js';
+import { LINES, linesFor } from './lines.js';
 
 /** Bigger moments may cut into smaller ones, never the other way round. */
 const RANK = { care: 9, win: 8, lose: 7, wrap: 7, notout: 6, need1: 5, need3: 5, halfway: 4, fifty: 4, start: 4, slow: 3, ahead: 3, behind: 3, story: 3, half: 2, extra: 1, rep: 1, seeNobody: 1, seeFar: 1, seeSide: 1, seeArms: 1 };
@@ -17,14 +17,14 @@ export class Sound {
   }
   resume() { return this.ctx.resume(); }
 
-  async load(lang) {
+  async load(lang, move = 'pushups') {
     this.lang = lang; const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r; };
     files ??= Promise.all(Object.keys(CROWD).map(async (n) => [n, await (await get(`sfx/${n}.mp3`)).arrayBuffer()])).catch((e) => { files = null; console.warn('Crowd missing:', e.message); return []; });
     const pack = await get('audio/pack.json').then((r) => r.json()).catch(() => ({}));
-    this.lines = LINES[lang] ?? await get(`audio/lines-${lang}.json`).then((r) => r.json());
+    this.lines = linesFor(lang, LINES[lang] ?? await get(`audio/lines-${lang}.json`).then((r) => r.json()), move);
     await Promise.all([
       files.then((all) => Promise.all(all.map(async ([n, b]) => this.fx.set(n, await this.ctx.decodeAudioData(b.slice(0)))))),
-      ...Object.keys(pack).filter((id) => id.startsWith(lang + '-')).map(async (id) => { try { this.stock.set(id, await this.ctx.decodeAudioData(await (await get(`audio/${id}.mp3`)).arrayBuffer())); } catch { /* caption only */ } }),
+      ...Object.values(this.lines).flat().map((l) => l.id).filter((id) => pack[id]).map(async (id) => { try { this.stock.set(id, await this.ctx.decodeAudioData(await (await get(`audio/${id}.mp3`)).arrayBuffer())); } catch { /* caption only */ } }),
     ]);
     if (this.fx.has('bed')) { const s = this.ctx.createBufferSource(); s.buffer = this.fx.get('bed'); s.loop = true; s.connect(this.bed); s.start(); }
   }
@@ -56,7 +56,7 @@ export class Sound {
     const live = this.live.get(event); if (live) { this.live.delete(event); return live; }
     const list = this.lines[event]; let i;
     do { i = Math.floor(Math.random() * list.length); } while (list.length > 1 && i === this.last[event]);
-    this.last[event] = i; return { voice: list[i][0], text: list[i][1], buffer: this.stock.get(stockId(this.lang, event, i)) };
+    this.last[event] = i; return { ...list[i], buffer: this.stock.get(list[i].id) };
   }
   #play(line, rank) {
     const me = { rank }; this.now = me; this.recent = [line.text, ...this.recent].slice(0, 4); this.onLine(line); this.#duck(this.level * 0.45, 0.08);
