@@ -66,6 +66,7 @@ const tails = (b, p, deg, sway) => outlined(b, [[p, go(p, deg + sway, 5), 0.9, 0
 
 function shoe(b, f, lift) { const c = Math.cos(lift * RAD), s = Math.sin(lift * RAD), r = (x, y) => [f[0] + x * c + y * s, f[1] - x * s + y * c]; outlined(b, [[r(1.1, 0.3), r(-3.6, 0.9), 1.7, 1.15, WHITE]]); }
 function sideLeg(b, hip, foot, lift, skin, shorts) {
+  foot = [foot[0], Math.min(foot[1], -1.4 - 3.6 * Math.max(0, Math.sin(lift * RAD)) - 0.9 * Math.cos(lift * RAD))]; // a tipped foot stands on its toes, not through the floor
   const k = knee(hip, foot, 1), calf = mix(k, foot, 0.32);
   shoe(b, foot, lift); outlined(b, [[k, [calf[0] + 0.5, calf[1]], 2.5, 2.7, skin], [[calf[0] + 0.5, calf[1]], [foot[0], foot[1] - 0.6], 2.7, 1.5, skin], [hip, k, 4, 2.6, skin]]);
   limb(b, hip, mix(hip, k, 0.58), 4, 3.7, shorts); return k;

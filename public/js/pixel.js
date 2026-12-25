@@ -58,10 +58,10 @@ export function athlete(x, left, floor, pose, k = 2, move = 'pushups') {
   if (!push) { const wide = Math.round((move === 'situps' ? 58 : 30) - hopAt(move, pose) * 4) * k; x.fillStyle = DIM; x.fillRect(Math.round(left + (move === 'situps' ? 43 : 36) * k - wide / 2), floor + 1, wide, k); } // a shadow that shrinks as the feet leave the floor
   b.putImageData(img, 0, 0); x.drawImage(b.canvas, Math.round(left) - 2 * k, floor - top * k);
 }
-/** Paper above, the crowd of pixels below, and the floor between them. */
+/** Paper, the floor line, and the crowd of pixels well below it. They stir with energy but never reach the floor. */
 export function scene(x, w, h, floor, time, energy = 0, to = INK, cell = 2) {
-  x.fillStyle = PAPER; x.fillRect(0, 0, w, h); const leap = Math.round(energy * 26) * cell; if (leap > cell) dissolve(x, 0, floor - leap, w, leap * 3, { cell, time, energy: energy * 0.25, to: PINK });
-  x.fillStyle = PAPER; x.fillRect(0, floor + cell, w, h - floor); dissolve(x, 0, floor + cell, w, h - floor - cell, { cell, time, energy: energy * 0.6, to }); x.fillStyle = INK; x.fillRect(0, floor, w, 1);
+  x.fillStyle = PAPER; x.fillRect(0, 0, w, h); const top = floor + Math.round((h - floor) * (0.5 - energy * 0.1) / cell) * cell;
+  dissolve(x, 0, top, w, h - top, { cell, time, energy: energy * 0.25, to }); x.fillStyle = INK; x.fillRect(0, floor, w, 1);
 }
 export const idleBend = (t) => { const p = t % 2600; return p < 700 ? 170 - p / 7 : p < 1000 ? 70 : p < 1600 ? 70 + (p - 1000) / 6 : 170; };
 /** The athlete's pose at a moment, on a loop, and a still one for pictures. */
