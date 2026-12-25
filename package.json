@@ -1,0 +1,15 @@
+{
+  "name": "aankhon-dekha-haal",
+  "version": "1.0.0",
+  "description": "Your push-ups, called live like a cricket run chase. Built on Sarvam AI.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "voices": "node scripts/make-voices.js",
+    "smoke": "node scripts/smoke.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}
