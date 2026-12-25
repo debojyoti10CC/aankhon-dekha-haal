@@ -54,6 +54,12 @@ export function readPose(image, world, aspect = 16 / 9, move = 'pushups') {
   return { angle: Math.max(Math.min(...knees), stride ? 0 : RULES.lunges.tried + 2), posed: upright }; // so a squat or a lifted foot is never a lunge, nor half of one
 }
 
+/** The tracker guesses joints it cannot see. True when one that matters is really outside the picture. */
+export function cutOff(lm, move) {
+  const need = move === 'pushups' || move === 'situps' ? [11, 12, 23, 24] : [11, 12, 27, 28];
+  return need.some((i) => lm[i].x < -0.02 || lm[i].x > 1.02 || lm[i].y < -0.02 || lm[i].y > 1.02);
+}
+
 export class RepCounter {
   constructor(move = 'pushups') { this.rule = RULES[move]; this.reps = 0; this.phase = 'wait'; this.angle = null; this.t = 0; this.lastRep = -1e9; this.low = 180; this.lastSeen = -1e9; this.still = null; this.rested = this.moved = false; }
 

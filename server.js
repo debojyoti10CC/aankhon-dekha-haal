@@ -13,7 +13,7 @@ import { VOICES } from './public/js/lines.js';
 const ROOT = fileURLToPath(new URL('./public/', import.meta.url));
 const DATA = fileURLToPath(new URL('./data/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp4': 'video/mp4' };
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp4': 'video/mp4' };
 
 export function createApp({ sarvam, budget, hasKey, cache = join(DATA, 'voice-cache') }) {
   async function voice(lang, who, text) {
@@ -53,7 +53,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const budget = new Budget(join(DATA, 'credits.json'), env.cap);
   const sarvam = new Sarvam(env.key, budget);
   createApp({ sarvam, budget, hasKey: !!env.key }).listen(env.port, '127.0.0.1', () => {
-    console.log(`Aankhon Dekha Haal: http://localhost:${env.port}`);
+    console.log(`Haal: http://localhost:${env.port}`);
     console.log(env.key ? `Sarvam key found. ${budget.spent.toFixed(2)} of ${env.cap} credits used.` : 'No Sarvam key yet: paste it into .env and restart.');
   });
 }

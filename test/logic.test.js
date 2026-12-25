@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { RepCounter } from '../public/js/counter.js';
+import { cutOff, RepCounter } from '../public/js/counter.js';
 import { Match, addResult, nextTarget, streak, ALL_OUT_MS, SLOW_MS } from '../public/js/match.js';
 import { LINES, allStock } from '../public/js/lines.js';
 import { Budget, OverBudget } from '../lib/budget.js';
@@ -194,4 +194,9 @@ test('no exercise borrows push-up talk, and every moment has a line in every lan
 test('the exercise travels with a challenge and into the prompts', () => {
   const f = fromLink(new URL(toLink('https://x.test/', { name: 'A', runs: 1, times: [2], move: 'squats' })).hash); assert.equal(f.move, 'squats'); assert.equal(fromLink('#chase=3&move=constructor').move, 'pushups'); assert.equal(moveOf('x'), 'pushups');
   const p = livePrompt('en', { move: 'jacks', name: 'A', target: 5, streak: 0 }); assert.match(p.system + p.user, /jumping jacks/); assert.doesNotMatch(p.system + p.user, /push-up|undefined/i);
+});
+
+test('a joint outside the picture is noticed, but only one that matters', () => {
+  const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5 })), without = (i, y) => lm.map((p, j) => j === i ? { x: 0.5, y } : p);
+  assert.equal(cutOff(lm, 'jacks'), false); assert.equal(cutOff(without(28, 1.2), 'jacks'), true); assert.equal(cutOff(without(28, 1.2), 'pushups'), false); assert.equal(cutOff(without(11, -0.3), 'squats'), true);
 });

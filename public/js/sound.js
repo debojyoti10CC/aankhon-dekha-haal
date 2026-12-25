@@ -1,7 +1,7 @@
 import { LINES, linesFor } from './lines.js';
 
 /** Bigger moments may cut into smaller ones, never the other way round. */
-const RANK = { care: 9, win: 8, lose: 7, wrap: 7, notout: 6, need1: 5, need3: 5, halfway: 4, fifty: 4, start: 4, slow: 3, ahead: 3, behind: 3, story: 3, half: 2, extra: 1, rep: 1, seeNobody: 1, seeFar: 1, seeSide: 1, seeArms: 1 };
+const RANK = { care: 9, win: 8, lose: 7, wrap: 7, notout: 6, need1: 5, need3: 5, halfway: 4, fifty: 4, start: 4, slow: 3, ahead: 3, behind: 3, story: 3, half: 2, extra: 1, rep: 1, seeNobody: 1, seeFar: 5, seeSide: 1, seeArms: 1 };
 const CROWD = { bed: 0.5, clap: 0.5, cheer: 0.6, roar: 0.85, aww: 0.8 }; // real recordings, see sfx/CREDITS.md
 let files; // raw bytes, fetched once and decoded per match
 

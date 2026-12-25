@@ -27,17 +27,23 @@ function blocks(x, m, rivalAt, l, t, w, h) {
 
 export class Broadcast {
   constructor(canvas, move = 'pushups') { this.move = move; this.info = MOVES[move]; this.c = canvas; this.x = canvas.getContext('2d'); this.pop = -1e9; this.energy = 0; this.flash = null; this.caption = null; }
-  fit(video) { // the board sits below the picture, so it never hides the player
-    const tall = video.videoHeight > video.videoWidth, a = video.videoWidth / video.videoHeight, even = (n) => Math.round(n / 10) * 10;
+  /** close: fill an upright phone with part of a wide video, around this point (0 left, 1 right). */
+  fit(video, close) { // the board sits below the picture, so it never hides the player
+    const tall = !!close || video.videoHeight > video.videoWidth, a = close ? 720 / 820 : video.videoWidth / video.videoHeight; this.focus = close || 0.5; const even = (n) => Math.round(n / 10) * 10;
     this.tall = tall; this.pic = even(tall ? Math.min(1280, 720 / a) : 720); this.c.width = tall ? 720 : even(Math.max(900, 720 * a)); this.c.height = this.pic + (tall ? 270 : 190);
     this.low = small(this.c.width / DOT, this.pic / DOT);
+  }
+  /** Something to look at while the camera and the body tracker start. */
+  wait(t) {
+    const { x, c } = this, W = innerWidth < 700 ? 720 : 1280, H = innerWidth < 700 ? 1200 : 910; if (c.width !== W || c.height !== H || !this.low) { c.width = W; c.height = H; this.low = small(W / 5, H / 5); }
+    const l = this.low, w = l.canvas.width, h = l.canvas.height, floor = Math.round(h * 0.62); scene(l, w, h, floor, t, 0.2); athlete(l, w / 2 - 54, floor, poseAt(this.move, t), 1.5, this.move); x.imageSmoothingEnabled = false; x.drawImage(l.canvas, 0, 0, W, H);
   }
   stamp(text, colour, t, ms = 1500) { this.flash = { text, colour, t, ms }; }
   bump(t, energy = 0.45) { this.pop = t; this.energy = energy; }
 
   /** The camera picture as it is, with the body traced on top. */
   #picture(video, lm) {
-    const { x } = this, W = this.c.width, P = this.pic, k = Math.max(W / video.videoWidth, P / video.videoHeight), vw = video.videoWidth * k, vh = video.videoHeight * k, ox = (W - vw) / 2, oy = (P - vh) / 2;
+    const { x } = this, W = this.c.width, P = this.pic, k = Math.max(W / video.videoWidth, P / video.videoHeight), vw = video.videoWidth * k, vh = video.videoHeight * k, ox = Math.min(0, Math.max(W - vw, W / 2 - this.focus * vw)), oy = (P - vh) / 2;
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(video, ox, oy, vw, vh); if (!lm) return;
     const at = (i) => [ox + lm[i].x * vw, oy + lm[i].y * vh], see = (i) => (lm[i].visibility ?? 1) > 0.5; x.lineCap = x.lineJoin = 'round';
     for (const [size, colour] of [[9, INK], [4, WHITE]]) { x.lineWidth = size; x.strokeStyle = colour; x.beginPath(); for (const [a, b] of BONES) if (see(a) && see(b)) { x.moveTo(...at(a)); x.lineTo(...at(b)); } x.stroke(); }
@@ -78,7 +84,7 @@ function steps(x, m, l, t, w, h) {
 export function scorecard(m, { name, streakDays, date, move = 'pushups' }) {
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d'), s = small(270, 200);
   scene(s, 270, 200, 148, 1, 0); athlete(s, 122, 148, stillPose(move, m.over === 'hurt'), 2, move); x.imageSmoothingEnabled = false; x.drawImage(s.canvas, 0, 0, 1080, 800); x.fillStyle = INK; x.fillRect(0, 800, 1080, 550);
-  px(x, 'Aankhon Dekha Haal', 81, INK, 64, 64); px(x, m.runs, m.runs > 99 ? 243 : 324, INK, 64, 180); px(x, `${m.runs === 1 ? MOVES[move].one : MOVES[move].many}.`, 108, INK, 64, 470);
+  px(x, 'Haal', 81, INK, 64, 64); px(x, m.runs, m.runs > 99 ? 243 : 324, INK, 64, 180); px(x, `${m.runs === 1 ? MOVES[move].one : MOVES[move].many}.`, 108, INK, 64, 470);
   px(x, m.over === 'hurt' ? 'Stopped early. Smart.' : m.won ? (m.beat ? `Beat ${m.beat}.` : `Target of ${m.target}. Done.`) : `${m.need} short of ${m.target}.`, 81, WHITE, 64, 820, { max: 952 });
   if (m.runs) steps(x, m, 64, 950, 952, 190);
   x.textAlign = 'left'; x.fillStyle = WHITE; x.font = `600 34px ${TEXT}`; x.fillText([name, `${m.seconds} seconds`, streakDays > 1 ? `${streakDays} days in a row` : m.bestRun > 2 ? `${m.bestRun} without a break` : ''].filter(Boolean).join('   '), 64, 1205, 952);

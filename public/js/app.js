@@ -1,5 +1,5 @@
 import { FilesetResolver, PoseLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs';
-import { RepCounter, readPose } from './counter.js';
+import { RepCounter, cutOff, readPose } from './counter.js';
 import { Match, addResult, lastInnings, nextTarget, streak } from './match.js';
 import { fromLink, toLink } from './rival.js';
 import { Sound } from './sound.js';
@@ -12,7 +12,7 @@ import { MOVES, moveOf } from './moves.js';
 const $ = (id) => document.getElementById(id);
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task';
-const DEMO = { url: 'demo.mp4', target: 6, credit: 'Video: Taco Fleur, CC BY-SA 4.0 (trimmed)', rival: { name: 'last time', runs: 5, times: [4, 11, 14, 17, 20] } };
+const DEMO = { url: 'demo.mp4', target: 6, focus: 0.6, credit: 'Video: Taco Fleur, CC BY-SA 4.0 (trimmed)', rival: { name: 'last time', runs: 5, times: [4, 11, 14, 17, 20] } };
 const HOME = 'https://aankhon.djyo.tech/play/';
 
 const store = {
@@ -32,18 +32,31 @@ function hero() {
   const paint = (t) => {
     requestAnimationFrame(paint); if ($('home').hidden || (last && (still || t - last < 66))) return; last = t; // about 15 steps a second, like an old game
     const floor = Math.round(innerWidth < 860 ? c.height * 0.84 : c.height * Math.min(0.84, innerHeight * 0.86 / c.clientHeight)); scene(x, c.width, c.height, floor, still ? 1 : t, still ? 0 : joyAt(move, t) * (move === 'jacks' ? 0.3 : 0.55)); // the crowd jumps as the arms lock out
-    const k = innerWidth < 860 && move !== 'pushups' ? 1.5 : 2; // the whole body has to fit on a phone
+    const k = innerWidth < 860 && move !== 'pushups' ? Math.min(2, floor / 72) : 2; // the whole body has to fit on a phone
     athlete(x, Math.round(c.width * (innerWidth < 860 ? 0.5 : 0.54) - 35 * k), floor, still ? stillPose(move, false) : poseAt(move, t), k, move);
   };
   new ResizeObserver(fit).observe(c); fit(); requestAnimationFrame(paint);
+  const a = $('askart').getContext('2d'); let at = 0; // the same athlete warms up on top of the interview card
+  const warm = (t) => { requestAnimationFrame(warm); if ($('ask').hidden || t - at < 66) return; at = t; a.clearRect(0, 0, 112, 104); athlete(a, move === 'pushups' ? 4 : 2, 102, still ? stillPose(move, false) : poseAt(move, t), 1.5, move); }; requestAnimationFrame(warm);
 }
+
+/* ---------- like an app: haptics, the back button, the home screen ---------- */
+const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* not allowed */ } };
+/** Going back leaves the set, not the app. */
+const enter = () => { if (!window.history.state?.set) window.history.pushState({ set: true }, ''); };
+addEventListener('popstate', () => { if (!$('stage').hidden) $('end').click(); else if ($('home').hidden) $('again').click(); });
+let installer = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; $('install').hidden = false; });
+addEventListener('appinstalled', () => { $('install').hidden = true; });
+$('install').onclick = async () => { $('install').hidden = true; await installer?.prompt(); };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Not installable:', e.message));
 
 /* ---------- home ---------- */
 function home() {
   move = friend ? friend.move : moveOf(store.get('move', 'pushups'));
   const h = days(move), now = new Date(), info = MOVES[move];
   for (const i of document.querySelectorAll('[name=move]')) { i.checked = i.value === move; i.disabled = !!friend && !i.checked; }
-  $('goal').textContent = `${info.title} to beat`; $('mine').textContent = `Your ${plain(move)}`; $('title').dataset.px = `Your ${plain(move)},|called live.`; if ($('home').hidden === false) setPx($('title'));
+  $('goal').textContent = `${info.title} to beat`; $('mine').textContent = `Your ${plain(move)}`; $('title').dataset.px = `Your ${innerWidth < 860 && info.short ? info.short.toLowerCase() : plain(move)},|called live.`; if ($('home').hidden === false) setPx($('title'));
   $('target').value = friend ? friend.runs + 1 : nextTarget(h, now, info.first); $('name').value = store.get('name', '');
   said = '';
   const s = streak(everyDay(), now), last = h.at(-1);
@@ -54,11 +67,12 @@ function home() {
     const li = document.createElement('li'), d = document.createElement('span'), n = document.createElement('b'); li.innerHTML = `<i aria-hidden="true">${'<em></em>'.repeat(Math.min(r.runs, 48))}</i>`;
     d.textContent = new Date(r.day + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); n.textContent = r.runs; li.prepend(d); li.append(n); return li;
   }));
-  $('empty').hidden = h.length > 0; show('home'); setPx($('title'));
+  $('empty').hidden = h.length > 0; show('home'); if (window.history.state?.set) window.history.back(); setPx($('title'));
 }
 const show = (id) => { for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== id; window.scrollTo(0, 0); };
 const note = (msg) => { $('note').textContent = msg; $('note').hidden = !msg; };
 
+const tracker = () => poseReady ??= loadPose().catch((e) => { poseReady = null; throw e; });
 async function loadPose() {
   const files = await FilesetResolver.forVisionTasks(WASM);
   for (const delegate of ['GPU', 'CPU']) {
@@ -80,6 +94,7 @@ async function stayAwake(g) {
 let answer = null;
 function meter(level) { [...$('meter').children].forEach((b, i) => b.classList.toggle('on', i < level * 24)); }
 function interview() {
+  enter(); tracker().catch(() => {}); // the tracker loads while they talk
   store.set('name', $('name').value.trim()); said = ''; $('said').hidden = true; $('meter').hidden = false; meter(0); $('talk').disabled = false; $('talk').textContent = 'Answer'; $('talk').onclick = listen; $('skip').textContent = 'Skip the interview'; $('skip').onclick = () => start(false);
   $('askhelp').textContent = 'Answer out loud in any Indian language. The commentators will use what you say.'; show('ask'); setPx($('askq'), 'How do you feel about today?');
 }
@@ -106,22 +121,21 @@ async function start(demo) {
   const target = demo ? DEMO.target : Math.min(200, Math.max(1, Math.round(+$('target').value) || 10));
   const prev = lastInnings(history, new Date()), mine = prev?.times && { name: 'last time', runs: prev.runs, times: prev.times };
   store.set('language', lang); if (!demo) store.set('name', name);
-  note(''); game?.stop(); show('stage'); $('help').hidden = false; $('status').textContent = 'Getting the camera ready'; $('where').textContent = info.help; $('screen').setAttribute('aria-label', `Live picture with your count of ${plain(mv)}`);
+  note(''); game?.stop(); enter(); show('stage'); $('help').hidden = false; $('status').textContent = 'Getting the camera ready'; $('where').textContent = info.help; $('screen').setAttribute('aria-label', `Live picture with your count of ${plain(mv)}`);
   sound?.ctx.close(); sound = new Sound((line) => { if (game) game.tv.caption = { ...line, t: performance.now() }; $('spoken').textContent = line.text; });
   sound.resume();
   const g = game = { move: mv, demo, name, lang, match: new Match(target, demo ? DEMO.rival : friend || mine), counter: new RepCounter(mv), tv: new Broadcast($('screen'), mv), said: demo ? '' : said, overruled: 0, slips: 0, alive: true, stop: () => stopGame(g) };
   if (!demo && friend && target > friend.runs) g.match.beat = friend.name;
   $('quote').hidden = !g.said; $('quote').textContent = `Interview: "${g.said}"`;
-  const video = g.video = $('video');
+  const video = g.video = $('video'), waiting = (t) => { if (!g.alive || g.shown) return; g.tv.wait(t); requestAnimationFrame(waiting); }; requestAnimationFrame(waiting);
   try {
     const stock = sound.load(lang, mv);
     const opened = demo ? openDemo(video) : openCamera(video, g);
     if (live && !demo) api('match', { move: mv, lang, name, said: g.said, target, last: prev?.runs || 0, streak: streak(everyDay(), new Date()), rival: friend && { name: friend.name, runs: friend.runs } }).then((r) => g.alive && sound.addLive(r.lines)).catch((e) => console.warn('Live lines unavailable:', e.message));
     const extra = demo && fetch(`audio/demo-${lang}.json`).then((r) => r.ok ? r.json() : null).then(async (d) => { if (!d || !g.alive) return; g.said = d.said; g.name = d.name; g.verdict = Promise.resolve(d.verdict); $('quote').textContent = `Interview: "${d.said}"`; $('quote').hidden = false; await sound.addLive(d.lines); }).catch(() => {});
-    poseReady ??= loadPose().catch((e) => { poseReady = null; throw e; });
-    const [pose] = await Promise.all([poseReady, opened, stock, extra, loadType(), document.fonts.load('500 20px "Geist Mono"')]);
+    const [pose] = await Promise.all([tracker(), opened, stock, extra, loadType(), document.fonts.load('500 20px "Geist Mono"')]);
     if (!g.alive) return;
-    g.tv.fit(video); record(g);
+    g.shown = true; g.tv.fit(video, demo && innerWidth < 700 && innerHeight > innerWidth ? DEMO.focus : 0); record(g);
     g.stampMs = performance.now(); pose.detectForVideo(video, g.stampMs); // the first call is slow, so spend it before play begins
     if (demo) await video.play();
     if (live && !demo && $('mic').checked) {
@@ -176,6 +190,16 @@ function guide(g, step, t) {
   if (t - g.stepAt > 2500 && t - (g.guidedAt ?? -1e9) > (step === g.guided ? 12000 : 4000) && !sound.talking) { g.guidedAt = t; g.guided = step; sound.say(step); }
 }
 
+/** In the middle of a set, part of the player is out of the picture so often that reps are being missed. Say so. */
+function lostSight(g, pose, blind, posed, t) {
+  const dt = Math.min(200, t - (g.sawAt ?? t)); g.sawAt = t; g.blind = Math.max(0, (g.blind || 0) + (blind ? dt : -dt * 0.6));
+  // The tracker can lock on to a wrong guess and stay there. After two seconds without a proper pose, make it look afresh.
+  if (posed) g.posedAt = t; else if (t - Math.max(g.posedAt ?? t, g.freshAt ?? 0) > (g.freshAt ? 5000 : 2000)) { g.freshAt = t; g.posedAt ??= t; pose.setOptions({ runningMode: 'VIDEO', numPoses: 1 }); }
+  if (g.blind < 1800 || t - (g.warnedAt ?? -1e9) < 9000) return;
+  g.blind = 0; g.warnedAt = t; g.warned = (g.warned || 0) + 1; if (g.warned < 4 && g.match.lastRep !== null) g.match.lastRep = t; // time to move back before the set is called off
+  g.tv.stamp('Move back a bit!', PINK, t, 2600); sound.say('seeFar'); buzz([80, 60, 80]);
+}
+
 function loop(g, pose, t) {
   if (!g.alive) return;
   try { frame(g, pose, t); g.slips = 0; }
@@ -189,10 +213,11 @@ function frame(g, pose, t) {
     g.stampMs = Math.max(t, g.stampMs + 1); const r = pose.detectForVideo(v, g.stampMs);
     g.lm = r.landmarks[0]; const p = readPose(g.lm, r.worldLandmarks[0], v.videoWidth / v.videoHeight, g.move), e = g.counter.update(p, t);
     if (m.started === null) guide(g, !g.lm ? 'seeNobody' : !p ? 'seeFar' : !p.posed ? 'seeSide' : 'seeArms', t);
+    else if (!m.over) lostSight(g, pose, !p || cutOff(g.lm, g.move) || (!p.posed && !['pushups', 'situps'].includes(g.move)), !!p?.posed, t);
     if (e?.type === 'ready' && m.started === null) { $('help').hidden = true; if (g.rec?.state === 'inactive') { g.rec.start(1000); g.recAt = t; } call(g, m.ready(t), t); sound.crowdDoes('cheer', 0.8); }
     if (e?.type === 'rep') { const ev = m.rep(t); if (ev[0] === 'need3') keepTheFinish(g, t); call(g, ev, t); g.tv.bump(t, ev[0] === 'win' ? 1 : ev.length > 1 ? 0.75 : 0.45); }
     if (e?.type === 'half') call(g, m.half(), t);
-    if (DEBUG) window.__last = { runs: m.runs, angle: g.counter.angle, phase: g.counter.phase };
+    if (DEBUG) window.__last = { runs: m.runs, angle: g.counter.angle, phase: g.counter.phase, blind: Math.round(g.blind || 0), warned: g.warnedAt, sees: !!g.lm, frames: (window.__last?.frames || 0) + 1 };
   }
   call(g, m.tick(t), t);
   if (g.demo && v.ended && !m.over) finish(g, 'declared');
@@ -207,9 +232,10 @@ function call(g, events, t) {
   sound.setTension(m.won ? 0.6 : Math.min(1, m.runs / m.target)); 
   const rep = events.includes('rep') || events.includes('extra');
   if (rep || e === 'win') sound.count(m.runs / m.target);
+  if (!g.demo) buzz(e === 'win' ? [60, 50, 60, 50, 160] : rep ? 30 : e === 'half' ? [25, 60, 25] : 0);
   if (e === 'win') sound.crowdDoes('roar'); else if (rep) sound.crowdDoes(events.length > 1 ? 'cheer' : 'clap', events.length > 1 ? 0.9 : 0.6); else if (e === 'half') sound.crowdDoes('aww'); else if (e === 'notout') sound.crowdDoes('cheer'); else if (e === 'wrap') sound.crowdDoes('clap');
   sound.say(e);
-  if (m.over && !g.closing) { g.closing = true; if (m.over === 'hurt' || !m.runs) g.verdict = null; else if (live && !g.demo) g.verdict = api('verdict', { move: g.move, lang: g.lang, name: g.name, said: g.said, runs: m.runs, target: m.target, seconds: m.seconds, bestRun: m.bestRun, halves: m.halves, rival: m.rival?.friend && { name: m.rival.name, runs: m.rival.runs } }).catch((err) => { console.warn('No verdict:', err.message); return null; }); waitThenResult(g); }
+  if (m.over && !g.closing) { g.closing = true; if (!g.demo) g.poster = g.tv.c.toDataURL('image/jpeg', 0.8); if (m.over === 'hurt' || !m.runs) g.verdict = null; else if (live && !g.demo) g.verdict = api('verdict', { move: g.move, lang: g.lang, name: g.name, said: g.said, runs: m.runs, target: m.target, seconds: m.seconds, bestRun: m.bestRun, halves: m.halves, rival: m.rival?.friend && { name: m.rival.name, runs: m.rival.runs } }).catch((err) => { console.warn('No verdict:', err.message); return null; }); waitThenResult(g); }
 }
 function finish(g, reason) { if (g?.alive && !g.match.over) call(g, g.match.end(reason, performance.now()), performance.now()); }
 
@@ -237,7 +263,7 @@ function waitThenResult(g) {
 async function showResult(g) {
   const m = g.match, now = new Date();
   let clip = null;
-  if (g.rec?.state === 'recording') { await new Promise((r) => { g.rec.onstop = r; g.rec.stop(); }); clip = new File(g.chunks, `aankhon-dekha-haal-${m.runs}.${g.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: g.type }); }
+  if (g.rec?.state === 'recording') { await new Promise((r) => { g.rec.onstop = r; g.rec.stop(); }); clip = new File(g.chunks, `haal-${m.runs}.${g.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: g.type }); }
   if (!g.alive) return;
   g.stop(); if (DEBUG) window.__clip = clip; let h = days(g.move);
   if (!g.demo && m.runs > 0) { h = addResult(h, { runs: m.runs, target: m.target, times: m.times }, now); store.set(past(g.move), h); }
@@ -245,11 +271,11 @@ async function showResult(g) {
   $('card').src = card.toDataURL('image/png'); $('card').alt = `Scorecard: ${m.runs} ${plain(g.move)}, target ${m.target}`;
   if (result?.url) URL.revokeObjectURL(result.url);
   result = { clip, url: clip && URL.createObjectURL(clip), card: await new Promise((r) => card.toBlob(r, 'image/png')), text: `${m.runs} ${plain(g.move)}${m.won ? `, target of ${m.target} done` : ''}, with two commentators shouting at me. Beat it: ${HOME}` };
-  $('replay').hidden = !clip; if (clip) $('replay').src = result.url;
+  $('replay').hidden = !clip; $('replay').poster = g.poster || ''; if (clip) $('replay').src = result.url;
   const head = m.over === 'hurt' ? 'Rest up.' : m.won ? 'Target done.' : m.runs >= m.target * 0.7 ? 'So close.' : m.runs ? 'Good set.' : 'Nothing counted.';
-  $('detail').textContent = m.over === 'hurt' ? 'You stopped when something hurt. That is the right call. If it keeps hurting, see a doctor.' : g.demo ? 'That was the demo. Now do your own.' : m.runs ? `Tomorrow you go for ${nextTarget(h, new Date(now.getTime() + 864e5))}.` : `${MOVES[g.move].side}, then try again.`;
+  $('detail').textContent = m.over === 'hurt' ? 'You stopped when something hurt. That is the right call. If it keeps hurting, see a doctor.' : g.demo ? 'That was the demo. Now do your own.' : m.runs ? `${m.runs} ${m.runs === 1 ? MOVES[g.move].one : plain(g.move)} in ${m.seconds} seconds. Tomorrow you go for ${nextTarget(h, new Date(now.getTime() + 864e5))}.` : `${MOVES[g.move].far}. ${MOVES[g.move].side}, then try again.`;
   const v = g.heardVerdict; $('spokenverdict').hidden = !v; if (v) { $('verdicttext').textContent = v.text; $('verdicttext').lang = g.lang; $('hearagain').onclick = () => { $('replay').pause(); sound.tell(v.text, v.audio); }; }
-  $('share').hidden = !clip; $('challenge').hidden = g.demo || !m.runs || m.runs >= 200; $('challenge').textContent = 'Challenge a friend'; result.set = { name: g.name, runs: m.runs, times: m.times, move: g.move }; show('result'); setPx($('verdict'), head);
+  const none = !m.runs && m.over !== 'hurt'; $('share').hidden = !clip || none || g.demo; $('again').classList.toggle('go', none || g.demo); $('replay').hidden ||= none; $('savecard').hidden = $('card').hidden = none; $('again').textContent = none ? 'Try again' : g.demo ? 'Do my own set' : 'Done'; $('challenge').hidden = g.demo || !m.runs || m.runs >= 200; $('challenge').textContent = 'Challenge a friend'; result.set = { name: g.name, runs: m.runs, times: m.times, move: g.move }; show('result'); setPx($('verdict'), head);
 }
 function save(blob, name) { const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 
@@ -280,8 +306,12 @@ async function languages() {
   const pack = await fetch('audio/pack.json').then((r) => r.json()).catch(() => ({})), ok = Object.keys(VOICES).filter((l) => LINES[l] || pack[`${l}-start-0`]), pick = ok.includes(store.get('language', 'en')) ? store.get('language', 'en') : 'en';
   $('langs').innerHTML = ok.map((l) => `<label><input type="radio" name="lang" value="${l}"${l === pick ? ' checked' : ''}><span>${VOICES[l].english}</span></label>`).join('');
 }
-$('moves').innerHTML = Object.entries(MOVES).map(([id, m]) => `<label><input type="radio" name="move" value="${id}"><span>${m.short || m.title}</span></label>`).join('');
+$('moves').innerHTML = Object.entries(MOVES).map(([id, m]) => `<label><input type="radio" name="move" value="${id}"><span><canvas width="96" height="80" aria-hidden="true"></canvas>${m.short || m.title}</span></label>`).join('');
 $('moves').onchange = (e) => { store.set('move', e.target.value); store.set('name', $('name').value.trim()); const y = scrollY; home(); scrollTo(0, y); };
+for (const [i, c] of [...document.querySelectorAll('#moves canvas')].entries()) { // a small picture of each exercise
+  const m = Object.keys(MOVES)[i], k = m === 'pushups' || m === 'situps' ? 1.25 : 1.1; athlete(c.getContext('2d'), 48 - (m === 'situps' ? 43 : 36) * k, 78, stillPose(m, false), k, m);
+}
+addEventListener('pointerdown', () => { if (!navigator.connection?.saveData) fetch(MODEL).catch(() => {}); }, { once: true }); // someone is here, so fetch the big file early
 $('meter').innerHTML = '<i></i>'.repeat(24);
 $('play').disabled = $('demo').disabled = true; languages().then(() => { $('play').disabled = $('demo').disabled = false; });
 home(); hero(); pixelHeadings();

@@ -39,7 +39,7 @@ const body = small(4, 4);
 /** The athlete, side-on, about 70 by 32 units; k is how many pixels a unit gets. For push-ups, pose is the elbow angle: 170 is up, 70 is down.
  *  For the other exercises it is how far through a rep they are, 0 to 1 (see figure.js). */
 export function athlete(x, left, floor, pose, k = 2, move = 'pushups') {
-  const push = move === 'pushups', top = push ? 36 : 68, w = 74 * k, h = (top + 2) * k, b = body, L = 10, a = pose * Math.PI / 180, d = 2 * L * Math.sin(a / 2), off = L * Math.cos(a / 2); if (b.canvas.width !== w || b.canvas.height !== h) { b.canvas.width = w; b.canvas.height = h; }
+  const push = move === 'pushups', top = push ? 36 : 68, w = Math.round(74 * k), h = Math.round((top + 2) * k), b = body, L = 10, a = pose * Math.PI / 180, d = 2 * L * Math.sin(a / 2), off = L * Math.cos(a / 2); if (b.canvas.width !== w || b.canvas.height !== h) { b.canvas.width = w; b.canvas.height = h; }
   b.setTransform(k, 0, 0, k, 2 * k, top * k); b.clearRect(-2, -top, 74, top + 2); // the floor is y = 0
   if (!push) figure(b, move, pose); else {
   const W = [16, -1.6], S = [16, -2 - d], E = [W[0] + off, (W[1] + S[1]) / 2], F = [64, -6.5], H = mix(S, F, 0.42), K = mix(S, F, 0.72), len = Math.hypot(F[0] - S[0], F[1] - S[1]), u = [(F[0] - S[0]) / len, (F[1] - S[1]) / len], C = [S[0] - u[0] * 9.5, S[1] - u[1] * 9.5 - 0.5];
@@ -55,8 +55,8 @@ export function athlete(x, left, floor, pose, k = 2, move = 'pushups') {
   arm(0, SKIN, SUN); }
   b.setTransform(1, 0, 0, 1, 0, 0); const img = b.getImageData(0, 0, w, h), p = img.data; // snap every pixel to one flat colour
   for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 128) { p[i + 3] = 0; continue; } let best = 1e9, c; for (const q of SHADES) { const e = (q[0] - p[i]) ** 2 + (q[1] - p[i + 1]) ** 2 + (q[2] - p[i + 2]) ** 2; if (e < best) { best = e; c = q; } } p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; p[i + 3] = 255; }
-  if (!push) { const wide = Math.round((move === 'situps' ? 58 : 30) - hopAt(move, pose) * 4) * k; x.fillStyle = DIM; x.fillRect(Math.round(left + (move === 'situps' ? 43 : 36) * k - wide / 2), floor + 1, wide, k); } // a shadow that shrinks as the feet leave the floor
-  b.putImageData(img, 0, 0); x.drawImage(b.canvas, Math.round(left) - 2 * k, floor - top * k);
+  if (!push) { const wide = Math.round((move === 'situps' ? 58 : 30) - hopAt(move, pose) * 4) * k; x.fillStyle = DIM; x.fillRect(Math.round(left + (move === 'situps' ? 43 : 36) * k - wide / 2), floor + 1, Math.round(wide), Math.round(k)); } // a shadow that shrinks as the feet leave the floor
+  b.putImageData(img, 0, 0); x.drawImage(b.canvas, Math.round(left - 2 * k), Math.round(floor - top * k));
 }
 /** Paper, the floor line, and the crowd of pixels well below it. They stir with energy but never reach the floor. */
 export function scene(x, w, h, floor, time, energy = 0, to = INK, cell = 2) {

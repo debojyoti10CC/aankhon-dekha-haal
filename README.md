@@ -1,10 +1,12 @@
-# Aankhon Dekha Haal
+# Haal
+
+*Short for Aankhon Dekha Haal, roughly "as seen with my own eyes" in Hindi.*
 
 **Work out at home. Two live commentators lose their minds over every single rep.**
 
 Push-ups, squats, lunges, sit-ups and jumping jacks, in six Indian languages.
 
-**[aankhon.djyo.tech](https://aankhon.djyo.tech)** shows it off, and you can [play right away](https://aankhon.djyo.tech/play/). Press *Watch a demo* if you have no room to exercise.
+**[aankhon.djyo.tech](https://aankhon.djyo.tech)** shows it off, and you can [play right away](https://aankhon.djyo.tech/play/). Press *See a demo* if you have no room to exercise.
 
 Built for the Sarvam AI Year-End Hackathon, "Hit the Gym" track.
 
@@ -31,6 +33,10 @@ You race yourself (the app remembers your last score in each exercise, and when 
 A reaction to a rep must be instant, so the common lines are recorded once and shipped as files. The lines about *you* are written and voiced while you get into position. Two safeguards sit around the models: words such as "dard" or "pain" are caught by a plain word check first, and any line that mixes alphabets is dropped, because it would be mispronounced.
 
 The Hindi and English stock lines are written by hand. The other four languages are machine-written and have not been checked by native speakers. Corrections are welcome.
+
+## On a phone
+
+It is made for a phone leaning against a wall: big buttons, a full-height picture, spoken setup help, a buzz for every rep, and a back button that ends the set instead of closing the app. In Chrome, *Install app* puts it on the home screen. On an iPhone, use Share, then Add to Home Screen. If part of you leaves the picture, the commentators tell you to move back.
 
 ## Run it
 
