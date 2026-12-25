@@ -4,53 +4,53 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aankhon Dekha Haal: your push-ups, called live</title>
 <meta name="description" content="Do push-ups at home. Two live commentators lose their minds over every single one, in six Indian languages.">
-<meta name="theme-color" content="#58B7E8">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23FFC83D' d='M0 0h8v8H0z'/%3E%3Cpath fill='%231A1423' d='M1 2h1v4H1zM6 2h1v4H6zM2 3h1v2H2zM5 3h1v2H5zM3 3h2v1H3z'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#FCE7EE">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23FFB81C' d='M0 0h16v16H0z'/%3E%3Cpath fill='%232A0A20' d='M3 4h2v8H3zM11 4h2v8h-2zM1 6h2v4H1zM13 6h2v4h-2z'/%3E%3Cpath fill='%23D4145A' d='M5 7h6v2H5z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Khand:wght@500;600;700&family=Jersey+10&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500&family=Inter:wght@400;500;600;700&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <section id="home">
-    <div class="hero"><canvas id="hero" aria-hidden="true"></canvas><h1 class="sr" lang="hi">आँखों देखा हाल</h1>
-      <p class="lede">Do push-ups. Two live commentators lose their minds over every single one.</p></div>
-    <form onsubmit="return false">
+    <a class="brand" href="./" lang="hi"><svg viewBox="0 0 16 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2A0A20" d="M2 1h3v10H2zM11 1h3v10h-3zM0 3h2v6H0zM14 3h2v6h-2z"/><path fill="#D4145A" d="M5 5h6v2H5z"/></svg>आँखों देखा हाल</a>
+    <div class="intro"><h1 class="px">Your push-ups,<br>called live.</h1>
+      <p class="lede">Two commentators lose their minds over every single one. Your camera does the counting, and the picture never leaves this device.</p></div>
+    <form onsubmit="return false" class="box">
       <p id="note" role="alert" hidden></p>
       <div id="friend" hidden><p id="friendtext"></p><button id="unfriend" type="button" class="link">Race myself instead</button></div>
       <div class="target"><label for="target">Push-ups to beat</label><div class="step"><button type="button" id="less" aria-label="One less">-</button><input id="target" type="number" min="1" max="200" inputmode="numeric"><button type="button" id="more" aria-label="One more">+</button></div><p id="why"></p></div>
-      <label class="field">Your name<input id="name" maxlength="24" autocomplete="given-name" placeholder="So they can shout it"></label>
       <fieldset><legend>Commentary in</legend><div id="langs"></div></fieldset>
-      <label id="microw" class="check" hidden><input id="mic" type="checkbox"><span>Let the referee hear my excuses <small>Uses your microphone during the set. Works best with earphones.</small></span></label>
-      <button id="play" class="go" type="button">Start my set</button>
-      <button id="demo" type="button">Watch a demo set</button>
-      <p class="fine">Your camera picture never leaves this device. Stop if anything hurts.</p>
+      <label class="field">Your name<input id="name" maxlength="24" autocomplete="given-name" placeholder="So they can shout it"></label>
+      <label id="microw" class="check" hidden><input id="mic" type="checkbox"><span>Let the referee hear my excuses. Works best with earphones.</span></label>
+      <div class="row"><button id="play" class="go" type="button">Start my set</button><button id="demo" type="button">Watch a demo</button></div>
     </form>
-    <div class="past"><h2>Your days <span id="streak"></span></h2><ol id="wall"></ol><p id="empty">Every set you finish stacks up here.</p></div>
+    <canvas id="hero" aria-hidden="true"></canvas>
+    <div class="past"><h2>Your days <span id="streak"></span></h2><ol id="wall"></ol><p id="empty">Every set you finish shows up here.</p></div>
   </section>
 
   <section id="ask" hidden>
-    <div class="panel"><h2 id="askq">How are you feeling about today?</h2>
-      <p id="askhelp">Answer out loud in any Indian language. The commentators will use what you say.</p>
+    <div class="box panel"><h2 id="askq"></h2>
+      <p id="askhelp"></p>
       <div id="meter" aria-hidden="true"></div><blockquote id="said" hidden></blockquote>
       <div class="row"><button id="talk" class="go" type="button">Answer</button><button id="skip" type="button">Skip the interview</button></div>
       <p class="fine">This recording goes to Sarvam AI to be turned into text.</p></div>
   </section>
 
   <section id="stage" hidden>
-    <canvas id="screen" width="1280" height="890" role="img" aria-label="Live picture with your push-up count"></canvas>
+    <canvas id="screen" width="1280" height="910" role="img" aria-label="Live picture with your push-up count"></canvas>
     <video id="video" playsinline muted></video>
-    <p id="quote" hidden></p>
     <div id="help"><p id="status" role="status"></p><p>Put the camera on the floor or a low stool, about two metres away, so it sees you from the side.</p></div>
+    <p id="quote" hidden></p>
     <p id="spoken" class="sr" aria-live="polite"></p>
-    <div class="bar"><button id="hurt" type="button">Something hurts</button><button id="end" type="button">End the set</button></div>
+    <div class="row"><button id="hurt" type="button">Something hurts</button><button id="end" type="button">End the set</button></div>
   </section>
 
   <section id="result" hidden>
     <img id="card" alt="">
-    <div class="panel"><h2 id="verdict"></h2><p id="detail"></p><div id="spokenverdict" hidden><blockquote id="verdicttext"></blockquote><button id="hearagain" class="link" type="button">Hear it again</button></div>
+    <div class="box panel"><h2 id="verdict"></h2><p id="detail"></p><div id="spokenverdict" hidden><blockquote id="verdicttext"></blockquote><button id="hearagain" class="link" type="button">Hear it again</button></div>
       <video id="replay" controls playsinline></video>
-      <button id="share" class="go" type="button">Share the clip</button><button id="challenge" type="button">Challenge a friend</button><button id="savecard" type="button">Save scorecard</button><button id="again" type="button">Done</button></div>
+      <button id="share" class="go" type="button">Share the clip</button><div class="row"><button id="challenge" type="button">Challenge a friend</button><button id="savecard" type="button">Save scorecard</button><button id="again" type="button">Done</button></div></div>
   </section>
 </main>
 <script type="module" src="js/app.js"></script>

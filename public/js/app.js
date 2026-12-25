@@ -4,8 +4,8 @@ import { Match, addResult, lastInnings, nextTarget, streak } from './match.js';
 import { fromLink, toLink } from './rival.js';
 import { Sound } from './sound.js';
 import { Ears, isEcho, quickCall, recordAnswer } from './ears.js';
-import { Broadcast, PAPER, RED, SUN, scorecard } from './broadcast.js';
-import { INK, athlete, idleBend, pixelText, scene } from './pixel.js';
+import { Broadcast, scorecard } from './broadcast.js';
+import { PINK, SUN, WHITE, athlete, idleBend, loadType, pixelHeadings, scene, setPx } from './pixel.js';
 import { LINES, VOICES } from './lines.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,19 +22,14 @@ const DEBUG = new URLSearchParams(location.search).has('debug');
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let friend = fromLink(location.hash), live = false, poseReady = null, game = null, sound = null, result = null, said = '';
 
-/* ---------- the title screen ---------- */
-let title = null;
-async function hero() {
-  await document.fonts.load('700 40px Khand', 'आ').catch(() => {});
+/* ---------- the athlete on the home page ---------- */
+function hero() {
   const c = $('hero'), x = c.getContext('2d'); let last = 0;
-  const fit = () => {
-    const w = c.clientWidth, h = c.clientHeight; if (!w) return; const s = Math.max(3, Math.floor(Math.min(w / 92, h / 100))); c.width = Math.ceil(w / s); c.height = Math.ceil(h / s);
-    title = ['आँखों', 'देखा हाल'].map((t) => pixelText(t, `700 ${Math.min(34, Math.floor(c.width / 4.4), Math.floor((c.height - Math.ceil(110 / s) - 44) / 2.15))}px Khand`, INK)); c.floor = c.height - Math.ceil(110 / s) - 8; last = 0;
-  };
+  const fit = () => { if (!c.clientWidth) return; const s = innerWidth < 860 ? 5 : Math.max(4, Math.floor(c.clientWidth / 230)); c.width = Math.ceil(c.clientWidth / s); c.height = Math.ceil(c.clientHeight / s); last = 0; };
   const paint = (t) => {
-    requestAnimationFrame(paint); if ($('home').hidden || !title || (last && (still || t - last < 66))) return; last = t; // about 15 steps a second, like an old game
-    scene(x, c.width, c.height, c.floor, still ? 0 : t); let y = Math.max(3, Math.round((c.floor - 34 - title[0].height - title[1].height) / 3)); for (const l of title) { x.drawImage(l, Math.round(c.width * 0.07), y); y += l.height - 3; }
-    athlete(x, Math.round(c.width / 2 - 26), c.floor + 4, still ? 120 : idleBend(t));
+    requestAnimationFrame(paint); if ($('home').hidden || (last && (still || t - last < 66))) return; last = t; // about 15 steps a second, like an old game
+    const p = t % 2600, floor = Math.round(innerWidth < 860 ? c.height * 0.76 : c.height * Math.min(0.84, innerHeight * 0.86 / c.clientHeight)); scene(x, c.width, c.height, floor, still ? 1 : t, still ? 0 : Math.max(0, 1 - Math.abs(p - 1750) / 500) * 0.55); // the crowd jumps as the arms lock out
+    athlete(x, Math.round(c.width * (innerWidth < 860 ? 0.5 : 0.55) - 29), floor, still ? 120 : idleBend(t));
   };
   new ResizeObserver(fit).observe(c); fit(); requestAnimationFrame(paint);
 }
@@ -49,7 +44,7 @@ function home() {
   $('why').textContent = friend ? `One more than ${friend.name} wins it.` : last ? `Your last score was ${lastInnings(h, now).runs}. Beat it by one.` : 'Ten is a good start. After today, you race your own last score.';
   $('streak').textContent = s > 1 ? `${s} days in a row` : '';
   $('wall').replaceChildren(...h.slice(-6).map((r) => {
-    const li = document.createElement('li'), d = document.createElement('span'), n = document.createElement('b'); li.innerHTML = `<i aria-hidden="true">${'<em></em>'.repeat(Math.min(r.runs, 60))}</i>`;
+    const li = document.createElement('li'), d = document.createElement('span'), n = document.createElement('b'); li.innerHTML = `<i aria-hidden="true">${'<em></em>'.repeat(Math.min(r.runs, 48))}</i>`;
     d.textContent = new Date(r.day + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); n.textContent = r.runs; li.prepend(d); li.append(n); return li;
   }));
   $('empty').hidden = h.length > 0; show('home');
@@ -76,10 +71,10 @@ async function stayAwake(g) {
 
 /* ---------- the interview: Saaras hears it, Prism checks it, 105B uses it ---------- */
 let answer = null;
-function meter(level) { [...$('meter').children].forEach((b, i) => b.classList.toggle('on', i < level * 16)); }
+function meter(level) { [...$('meter').children].forEach((b, i) => b.classList.toggle('on', i < level * 24)); }
 function interview() {
   store.set('name', $('name').value.trim()); said = ''; $('said').hidden = true; $('meter').hidden = false; meter(0); $('talk').disabled = false; $('talk').textContent = 'Answer'; $('talk').onclick = listen; $('skip').textContent = 'Skip the interview'; $('skip').onclick = () => start(false);
-  $('askq').textContent = 'How are you feeling about today?'; $('askhelp').textContent = 'Answer out loud in any Indian language. The commentators will use what you say.'; show('ask');
+  $('askhelp').textContent = 'Answer out loud in any Indian language. The commentators will use what you say.'; show('ask'); setPx($('askq'), 'How do you feel about today?');
 }
 async function listen() {
   const again = (msg) => { $('askhelp').textContent = msg; $('talk').disabled = false; $('talk').textContent = 'Try again'; $('talk').onclick = listen; meter(0); };
@@ -93,8 +88,8 @@ async function listen() {
     const r = await api('interview', wav, 'audio/wav'); if ($('ask').hidden) return;
     if (!r.said) return again('Nothing came through. Speak a little closer, or skip the interview.');
     $('said').textContent = r.said; $('said').hidden = false; $('meter').hidden = true; $('talk').disabled = false;
-    if (r.hurt >= 0.5) { $('askq').textContent = 'Rest today'; $('askhelp').textContent = 'It sounds like something hurts or you are unwell. Skip push-ups until it passes, and see a doctor if it does not.'; $('talk').textContent = 'Back to the start'; $('talk').onclick = home; $('skip').textContent = 'You heard me wrong, I am fine'; return; }
-    said = r.said; $('askq').textContent = 'They will use that'; $('askhelp').textContent = 'You said:'; $('talk').textContent = 'Start the set'; $('talk').onclick = () => start(false); $('skip').textContent = 'Say it again'; $('skip').onclick = interview;
+    if (r.hurt >= 0.5) { setPx($('askq'), 'Rest today.'); $('askhelp').textContent = 'It sounds like something hurts or you are unwell. Skip push-ups until it passes, and see a doctor if it does not.'; $('talk').textContent = 'Back to the start'; $('talk').onclick = home; $('skip').textContent = 'You heard me wrong, I am fine'; return; }
+    said = r.said; setPx($('askq'), 'They will use that.'); $('askhelp').textContent = 'You said:'; $('talk').textContent = 'Start the set'; $('talk').onclick = () => start(false); $('skip').textContent = 'Say it again'; $('skip').onclick = interview;
   } catch (e) { again(`${e.message}. Try again, or skip the interview.`); }
 }
 
@@ -117,7 +112,7 @@ async function start(demo) {
     if (live && !demo) api('match', { lang, name, said: g.said, target, last: prev?.runs || 0, streak: streak(history, new Date()), rival: friend && { name: friend.name, runs: friend.runs } }).then((r) => g.alive && sound.addLive(r.lines)).catch((e) => console.warn('Live lines unavailable:', e.message));
     const extra = demo && fetch(`audio/demo-${lang}.json`).then((r) => r.ok ? r.json() : null).then(async (d) => { if (!d || !g.alive) return; g.said = d.said; g.name = d.name; g.verdict = Promise.resolve(d.verdict); $('quote').textContent = `Interview: "${d.said}"`; $('quote').hidden = false; await sound.addLive(d.lines); }).catch(() => {});
     poseReady ??= loadPose().catch((e) => { poseReady = null; throw e; });
-    const [pose] = await Promise.all([poseReady, opened, stock, extra, document.fonts.load('600 40px Khand', 'Aआ'), document.fonts.load('400 40px "Jersey 10"')]);
+    const [pose] = await Promise.all([poseReady, opened, stock, extra, loadType(), document.fonts.load('500 20px "Geist Mono"')]);
     if (!g.alive) return;
     g.tv.fit(video); record(g);
     g.stampMs = performance.now(); pose.detectForVideo(video, g.stampMs); // the first call is slow, so spend it before play begins
@@ -192,7 +187,7 @@ function frame(g, pose, t) {
     g.lm = r.landmarks[0]; const p = readPose(g.lm, r.worldLandmarks[0], v.videoWidth / v.videoHeight), e = g.counter.update(p, t);
     if (m.started === null) guide(g, !g.lm ? 'seeNobody' : !p ? 'seeFar' : !p.flat ? 'seeSide' : 'seeArms', t);
     if (e?.type === 'ready' && m.started === null) { $('help').hidden = true; if (g.rec?.state === 'inactive') { g.rec.start(1000); g.recAt = t; } call(g, m.ready(t), t); sound.crowdDoes('cheer', 0.8); }
-    if (e?.type === 'rep') { const ev = m.rep(t); if (ev[0] === 'need3') keepTheFinish(g, t); call(g, ev, t); g.tv.bump(t); }
+    if (e?.type === 'rep') { const ev = m.rep(t); if (ev[0] === 'need3') keepTheFinish(g, t); call(g, ev, t); g.tv.bump(t, ev[0] === 'win' ? 1 : ev.length > 1 ? 0.75 : 0.45); }
     if (e?.type === 'half') call(g, m.half(), t);
     if (DEBUG) window.__last = { runs: m.runs, elbow: g.counter.elbow, phase: g.counter.phase };
   }
@@ -201,7 +196,7 @@ function frame(g, pose, t) {
   g.tv.draw(v, g.lm, m, t, { talking: sound.talking, credit: g.demo && !m.over && DEMO.credit, outro: g.demo && m.over });
 }
 
-const STAMP = { win: ['TARGET DONE!', SUN, 2600], need1: ['LAST ONE!', PAPER, 1300], need3: ['3 TO GO', PAPER, 1300], halfway: ['HALFWAY', PAPER, 1200], half: ['TOO HIGH!', RED, 1000], notout: ['KEEP GOING!', SUN, 1800] };
+const STAMP = { win: ['Target done!', SUN, 2600], need1: ['Last one!', WHITE, 1300], need3: ['3 to go.', WHITE, 1300], halfway: ['Halfway.', WHITE, 1200], half: ['Too high!', PINK, 1000], notout: ['Keep going!', SUN, 1800] };
 function call(g, events, t) {
   if (!events.length) return;
   const e = events[0], m = g.match;
@@ -248,10 +243,10 @@ async function showResult(g) {
   if (result?.url) URL.revokeObjectURL(result.url);
   result = { clip, url: clip && URL.createObjectURL(clip), card: await new Promise((r) => card.toBlob(r, 'image/png')), text: `${m.runs} push-ups${m.won ? `, target of ${m.target} done` : ''}, with two commentators shouting at me. Beat it: ${HOME}` };
   $('replay').hidden = !clip; if (clip) $('replay').src = result.url;
-  $('verdict').textContent = m.over === 'hurt' ? 'Rest up' : m.won ? 'Target done!' : m.runs >= m.target * 0.7 ? 'So close' : m.runs ? 'Good set' : 'Nothing counted';
+  const head = m.over === 'hurt' ? 'Rest up.' : m.won ? 'Target done.' : m.runs >= m.target * 0.7 ? 'So close.' : m.runs ? 'Good set.' : 'Nothing counted.';
   $('detail').textContent = m.over === 'hurt' ? 'You stopped when something hurt. That is the right call. If it keeps hurting, see a doctor.' : g.demo ? 'That was the demo. Now do your own.' : m.runs ? `Tomorrow you go for ${nextTarget(h, new Date(now.getTime() + 864e5))}.` : 'Lie side-on to the camera with your whole body in view, then try again.';
   const v = g.heardVerdict; $('spokenverdict').hidden = !v; if (v) { $('verdicttext').textContent = v.text; $('verdicttext').lang = g.lang; $('hearagain').onclick = () => { $('replay').pause(); sound.tell(v.text, v.audio); }; }
-  $('share').hidden = !clip; $('challenge').hidden = g.demo || !m.runs || m.runs >= 200; $('challenge').textContent = 'Challenge a friend'; result.set = { name: g.name, runs: m.runs, times: m.times }; show('result');
+  $('share').hidden = !clip; $('challenge').hidden = g.demo || !m.runs || m.runs >= 200; $('challenge').textContent = 'Challenge a friend'; result.set = { name: g.name, runs: m.runs, times: m.times }; show('result'); setPx($('verdict'), head);
 }
 function save(blob, name) { const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 
@@ -282,7 +277,7 @@ async function languages() {
   const pack = await fetch('audio/pack.json').then((r) => r.json()).catch(() => ({})), ok = Object.keys(VOICES).filter((l) => LINES[l] || pack[`${l}-start-0`]), pick = ok.includes(store.get('lang', 'hi')) ? store.get('lang', 'hi') : 'hi';
   $('langs').innerHTML = ok.map((l) => `<label><input type="radio" name="lang" value="${l}"${l === pick ? ' checked' : ''}><span lang="${l}">${VOICES[l].name}</span></label>`).join('');
 }
-$('meter').innerHTML = '<i></i>'.repeat(16);
+$('meter').innerHTML = '<i></i>'.repeat(24);
 $('play').disabled = $('demo').disabled = true; languages().then(() => { $('play').disabled = $('demo').disabled = false; });
-home(); hero();
+home(); hero(); pixelHeadings();
 fetch('api/status').then((r) => r.ok ? r.json() : null).then((s) => { live = !!s?.live; }).catch(() => {}).finally(() => { $('microw').hidden = !live; });
